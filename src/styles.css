@@ -1464,3 +1464,7 @@ textarea:focus-visible {
 .ftree-empty{margin:.2rem 0 .2rem 1.2rem}
 
 .social-add{margin-top:.6rem;max-width:100%}
+
+.msn-mic{border:1px solid #c9b6ff;background:#f1ecff;border-radius:8px;padding:0 .7rem;cursor:pointer;font-size:1.1rem}
+.msn-mic-on{background:#ffd9e8;border-color:#e0559a;animation:msn-pulse 1s infinite}
+@keyframes msn-pulse{50%{opacity:.6}}

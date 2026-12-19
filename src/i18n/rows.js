@@ -847,5 +847,9 @@ export const ROWS = [
   ['Réseaux sociaux','Social networks','Redes sociales','Mạng xã hội'],
   ['Liens publics visibles sur votre profil. Collez l’adresse complète (https://…) de votre page.','Public links shown on your profile. Paste the full address (https://…) of your page.','Enlaces públicos visibles en tu perfil. Pega la dirección completa (https://…) de tu página.','Liên kết công khai hiển thị trên hồ sơ. Dán địa chỉ đầy đủ (https://…) của trang bạn.'],
   ['Ajouter un réseau social','Add a social network','Añadir una red social','Thêm mạng xã hội'],
+  ['Dicter un message','Dictate a message','Dictar un mensaje','Đọc tin nhắn bằng giọng nói'],
+  ['Arrêter la dictée','Stop dictation','Detener el dictado','Dừng đọc'],
+  ['Micro refusé','Microphone blocked','Micrófono bloqueado','Micro bị chặn'],
+  ['Autorisez le micro dans votre navigateur pour dicter un message.','Allow the microphone in your browser to dictate a message.','Permite el micrófono en tu navegador para dictar un mensaje.','Hãy cho phép micro trong trình duyệt để đọc tin nhắn.'],
 ];
 

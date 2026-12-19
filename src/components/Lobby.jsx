@@ -11,7 +11,46 @@ function withEmoticons(text) {
   return EMOTICONS.reduce((out, [code, emoji]) => out.split(code).join(emoji), text);
 }
 
-export default function Lobby({ token, t, onError, showToast }) {
+const SPEECH_LOCALES = { fr: 'fr-FR', en: 'en-US', es: 'es-ES', vi: 'vi-VN' };
+const getRecognition = () => (typeof window === 'undefined' ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null);
+
+export default function Lobby({ token, t, lang = 'fr', onError, showToast }) {
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
+  const speechSupported = Boolean(getRecognition());
+
+  useEffect(() => () => recognitionRef.current?.abort(), []);
+
+  const toggleVoice = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const Recognition = getRecognition();
+    if (!Recognition) return;
+    const recognition = new Recognition();
+    recognition.lang = SPEECH_LOCALES[lang] ?? 'fr-FR';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      const spoken = Array.from(event.results).map((result) => result[0].transcript).join(' ').trim();
+      if (spoken) setText((current) => `${current}${current && !current.endsWith(' ') ? ' ' : ''}${spoken}`.slice(0, 300));
+    };
+    recognition.onerror = (event) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        showToast?.({ type: 'error', title: t('Micro refusé'), message: t('Autorisez le micro dans votre navigateur pour dicter un message.') });
+      }
+    };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+    }
+  };
+
   const [messages, setMessages] = useState([]);
   const [online, setOnline] = useState([]);
   const [text, setText] = useState('');
@@ -107,6 +146,9 @@ export default function Lobby({ token, t, onError, showToast }) {
           </div>
           <form className="msn-form" onSubmit={submit}>
             <input value={text} maxLength={300} onChange={(event) => setText(event.target.value)} placeholder={t('Écrire un message…')} aria-label={t('Message')} />
+            {speechSupported ? (
+              <button type="button" className={`msn-mic${listening ? ' msn-mic-on' : ''}`} onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? t('Arrêter la dictée') : t('Dicter un message')} title={listening ? t('Arrêter la dictée') : t('Dicter un message')}>{listening ? '⏹️' : '🎤'}</button>
+            ) : null}
             <button type="submit" className="primary-button">{t('Envoyer')}</button>
           </form>
         </div>
