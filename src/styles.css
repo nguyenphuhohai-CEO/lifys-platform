@@ -1469,3 +1469,4 @@ textarea:focus-visible {
 .msn-mic-on{background:#ffd9e8;border-color:#e0559a;animation:msn-pulse 1s infinite}
 @keyframes msn-pulse{50%{opacity:.6}}
 .bubble-report{display:block;opacity:.6;font-size:.7rem;margin-top:.2rem}
+.date-share{padding:.4rem 1rem;font-size:.85rem}.date-share-body form{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}.date-share ul{list-style:none;padding:0}.date-share li{margin:.4rem 0}.date-actions{display:block}.date-status.alert{color:#c0392b;font-weight:600}

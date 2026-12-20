@@ -775,6 +775,30 @@ export function createApp(config) {
     }
   };
 
+  app.get('/api/date-shares', requireAuth, requireVerified, community((req, res) => {
+    res.json({ shares: database.listDateShares(req.auth.userId) });
+  }));
+  app.post('/api/date-shares', requireAuth, requireVerified, community((req, res) => {
+    const share = database.createDateShare(req.auth.userId, req.body);
+    if (!share) throw Object.assign(new Error('Lieu et date valides requis.'), { status: 400 });
+    res.status(201).json({ share, url: `${config.appUrl}/api/date/${share.token}` });
+  }));
+  app.post('/api/date-shares/:id/check-in', requireAuth, community((req, res) => {
+    const share = database.checkInDateShare(req.auth.userId, req.params.id, req.body?.status);
+    if (!share) throw Object.assign(new Error('Rendez-vous introuvable.'), { status: 404 });
+    res.json({ share });
+  }));
+  app.delete('/api/date-shares/:id', requireAuth, community((req, res) => {
+    if (!database.deleteDateShare(req.auth.userId, req.params.id)) throw Object.assign(new Error('Rendez-vous introuvable.'), { status: 404 });
+    res.status(204).end();
+  }));
+  app.get('/api/date/:token', (req, res) => {
+    const share = /^[0-9a-f]{36}$/.test(req.params.token) ? database.getDateShareByToken(req.params.token) : null;
+    if (!share) return res.status(404).type('text/plain').send('Lien invalide.');
+    const status = share.status === 'safe' ? '✅ Tout va bien (check-in effectué)' : share.status === 'alert' ? '🚨 ALERTE : cette personne a signalé un problème, contactez-la' : '⏳ Rendez-vous prévu, pas encore de check-in';
+    return res.set('Cache-Control', 'no-store').type('text/html').send(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Lifys</title><div style="font-family:sans-serif;margin:3rem auto;max-width:30rem"><h1>Rendez-vous de ${escapeHtml(share.owner_name || 'votre proche')}</h1><p>Lieu : <strong>${escapeHtml(share.place)}</strong></p><p>Quand : ${escapeHtml(new Date(share.starts_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }))}</p>${share.with_name ? `<p>Avec : ${escapeHtml(share.with_name)}</p>` : ''}<p style="font-size:1.2rem">${status}</p></div>`);
+  });
+
   const safetyLimiter = createRateLimiter({
     windowMs: 60 * 60 * 1000,
     max: config.nodeEnv === 'test' ? 1000 : 5,

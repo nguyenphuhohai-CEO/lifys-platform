@@ -1145,3 +1145,26 @@ test('filtre de contenu : salon, messages privés et signalement de message', as
     await server.close();
   }
 });
+test('partage de rendez-vous : lien privé et check-in', async () => {
+  const server = await startTestServer();
+  try {
+    const a = await registerUser(server.baseUrl, 'ds-a@example.com', { mode: 'amoureux' });
+    const b = await registerUser(server.baseUrl, 'ds-b@example.com', { mode: 'amoureux' });
+    const post = (path, who, body) => request(server.baseUrl, path, { method: 'POST', headers: who.auth, body: JSON.stringify(body) });
+    assert.equal((await post('/api/date-shares', a, { place: '', startsAt: 'x' })).status, 400);
+    const created = await post('/api/date-shares', a, { place: 'Café <b>Paris</b>', startsAt: '2030-01-01T20:00', withName: 'Sam' });
+    assert.equal(created.status, 201);
+    const { share } = created.body;
+    const page = await fetch(`${server.baseUrl}/api/date/${share.token}`);
+    const html = await page.text();
+    assert.equal(page.status, 200);
+    assert.ok(html.includes('&lt;b&gt;') && !html.includes('<b>Paris'));
+    assert.equal((await fetch(`${server.baseUrl}/api/date/${'0'.repeat(36)}`)).status, 404);
+    assert.equal((await post(`/api/date-shares/${share.id}/check-in`, b, { status: 'safe' })).status, 404);
+    assert.equal((await post(`/api/date-shares/${share.id}/check-in`, a, { status: 'safe' })).body.share.status, 'safe');
+    assert.ok((await (await fetch(`${server.baseUrl}/api/date/${share.token}`)).text()).includes('Tout va bien'));
+    assert.equal((await request(server.baseUrl, '/api/account/export', { headers: a.auth })).body.dateShares.length, 1);
+  } finally {
+    await server.close();
+  }
+});

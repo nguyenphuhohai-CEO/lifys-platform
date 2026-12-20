@@ -4,6 +4,7 @@ import Avatar from './components/Avatar';
 import NetworkTree from './components/NetworkTree';
 import Lobby from './components/Lobby';
 import { EventsPanel, FeedPanel, FriendSuggestions, FriendsOfFriendsPanel, LikesPanel, ReportInline, SelectionPanel, TonightPanel } from './components/Community';
+import DateShare from './components/DateShare';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
@@ -1305,6 +1306,7 @@ function App({ site, dedicated = false }) {
                     </div>
                   </div>
                   <ExpiryNotice expiresAt={selectedConversationData.expiresAt} />
+                  <DateShare token={token} withName={selectedConversationData.name} t={t} onError={handleApiError} showToast={showToast} />
 
                   <div className="chat-body" aria-live="polite">
                     {selectedConversationData.messages.map((message, index, list) => (

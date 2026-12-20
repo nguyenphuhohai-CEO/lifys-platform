@@ -463,6 +463,19 @@ export function createDatabase(databaseFile, options = {}) {
     body TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS date_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    contact_name TEXT NOT NULL DEFAULT '',
+    with_name TEXT NOT NULL DEFAULT '',
+    place TEXT NOT NULL,
+    starts_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'planned',
+    checked_at TEXT,
+    created_at TEXT NOT NULL
+  )`);
   db.exec(`CREATE TABLE IF NOT EXISTS family_links (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1722,6 +1735,41 @@ export function createDatabase(databaseFile, options = {}) {
     return sites;
   }
 
+  function serializeDateShare(row) {
+    return { id: row.public_id, token: row.token, contactName: row.contact_name, withName: row.with_name, place: row.place, startsAt: row.starts_at, status: row.status, checkedAt: row.checked_at };
+  }
+
+  function listDateShares(userId) {
+    return db.prepare('SELECT * FROM date_shares WHERE user_id = ? ORDER BY starts_at DESC LIMIT 20').all(userId).map(serializeDateShare);
+  }
+
+  function createDateShare(userId, input = {}) {
+    const place = `${input.place ?? ''}`.trim().slice(0, 120);
+    const startsAt = new Date(input.startsAt);
+    if (place.length < 2 || Number.isNaN(startsAt.getTime())) {
+      return null;
+    }
+    const token = crypto.randomBytes(18).toString('hex');
+    db.prepare('INSERT INTO date_shares (public_id, user_id, token, contact_name, with_name, place, starts_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(createPublicId('date'), userId, token, `${input.contactName ?? ''}`.trim().slice(0, 60), `${input.withName ?? ''}`.trim().slice(0, 60), place, startsAt.toISOString(), now());
+    return listDateShares(userId)[0] ?? null;
+  }
+
+  function checkInDateShare(userId, publicId, status) {
+    if (!['safe', 'alert'].includes(status)) return null;
+    const info = db.prepare('UPDATE date_shares SET status = ?, checked_at = ? WHERE public_id = ? AND user_id = ?').run(status, now(), publicId, userId);
+    return info.changes > 0 ? listDateShares(userId).find((item) => item.id === publicId) : null;
+  }
+
+  function deleteDateShare(userId, publicId) {
+    return db.prepare('DELETE FROM date_shares WHERE public_id = ? AND user_id = ?').run(publicId, userId).changes > 0;
+  }
+
+  function getDateShareByToken(token) {
+    const row = db.prepare('SELECT d.*, p.name AS owner_name FROM date_shares d LEFT JOIN profiles p ON p.user_id = d.user_id WHERE d.token = ?').get(`${token}`);
+    return row ?? null;
+  }
+
   function deleteAccount(userId) {
     return statements.deleteUser.run(userId).changes > 0;
   }
@@ -1742,11 +1790,17 @@ export function createDatabase(databaseFile, options = {}) {
       likesGiven: statements.listLikesGiven.all(userId).map((row) => ({ profileId: row.profile_id, createdAt: row.created_at })),
       matches: listMatchesForUser(userId),
       conversations: listConversationsForUser(userId),
+      dateShares: listDateShares(userId),
     };
   }
 
   return {
     db,
+    listDateShares,
+    createDateShare,
+    checkInDateShare,
+    deleteDateShare,
+    getDateShareByToken,
     createUser,
     getUserByEmail,
     getUserById,

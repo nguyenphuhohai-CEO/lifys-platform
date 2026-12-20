@@ -132,6 +132,18 @@ export const api = {
   reportContent(token, payload) {
     return apiRequest('/api/reports', { method: 'POST', token, body: payload });
   },
+  getDateShares(token) {
+    return apiRequest('/api/date-shares', { token });
+  },
+  createDateShare(token, body) {
+    return apiRequest('/api/date-shares', { method: 'POST', token, body });
+  },
+  checkInDateShare(token, id, status) {
+    return apiRequest(`/api/date-shares/${id}/check-in`, { method: 'POST', token, body: { status } });
+  },
+  deleteDateShare(token, id) {
+    return apiRequest(`/api/date-shares/${id}`, { method: 'DELETE', token });
+  },
   getDiscovery(token, filters) {
     const search = new URLSearchParams({
       mode: filters.activeMode ?? 'all',
