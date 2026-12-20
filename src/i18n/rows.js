@@ -866,5 +866,7 @@ export const ROWS = [
   ['Copier le lien', 'Copy link', 'Copiar enlace', 'Sao chép liên kết'],
   ['Besoin d’aide', 'I need help', 'Necesito ayuda', 'Tôi cần giúp đỡ'],
   ['Message privé', 'Private message', 'Mensaje privado', 'Tin nhắn riêng'],
+  ['Réagir à cette réponse', 'React to this answer', 'Reaccionar a esta respuesta', 'Phản hồi câu trả lời này'],
+  ['Le jour J', 'Today’s pick', 'La elección del día', 'Gợi ý hôm nay'],
 ];
 

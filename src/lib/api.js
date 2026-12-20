@@ -132,6 +132,9 @@ export const api = {
   reportContent(token, payload) {
     return apiRequest('/api/reports', { method: 'POST', token, body: payload });
   },
+  getDaily(token) {
+    return apiRequest('/api/daily', { token });
+  },
   getDateShares(token) {
     return apiRequest('/api/date-shares', { token });
   },

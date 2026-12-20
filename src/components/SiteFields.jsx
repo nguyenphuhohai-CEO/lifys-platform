@@ -74,7 +74,7 @@ const CARD_FIELDS = {
   professionnel: ['job', 'company', 'seniority', 'openTo', 'sector', 'goal', 'lookingFor', 'proFormat', 'skills', 'offering'],
 };
 
-export function DetailChips({ person, t }) {
+export function DetailChips({ person, t, onReact }) {
   const details = person.details ?? {};
   const fields = SITE_FIELDS[person.mode] ?? [];
   const chips = (CARD_FIELDS[person.mode] ?? [])
@@ -100,6 +100,7 @@ export function DetailChips({ person, t }) {
         <blockquote className="profile-prompt">
           <strong>{t(details.promptQ)}</strong>
           <span>{details.promptA}</span>
+          {onReact ? <button type="button" className="link-button prompt-react" onClick={() => onReact(details)}>💬 {t('Réagir à cette réponse')}</button> : null}
         </blockquote>
       ) : null}
       {details.education || details.experience ? (

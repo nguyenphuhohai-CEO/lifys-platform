@@ -5,6 +5,7 @@ import NetworkTree from './components/NetworkTree';
 import Lobby from './components/Lobby';
 import { EventsPanel, FeedPanel, FriendSuggestions, FriendsOfFriendsPanel, LikesPanel, ReportInline, SelectionPanel, TonightPanel } from './components/Community';
 import DateShare from './components/DateShare';
+import DailyPick from './components/DailyPick';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
@@ -125,6 +126,7 @@ function App({ site, dedicated = false }) {
   const [maxKm, setMaxKm] = useState('');
   const [tonightOnly, setTonightOnly] = useState(false);
   const [hookFor, setHookFor] = useState(null);
+  const [hookQuote, setHookQuote] = useState('');
   const [deckMode, setDeckMode] = useState(() => localStorage.getItem('lifys-deck') !== 'grid');
   const [hookText, setHookText] = useState('');
   const filtersPrefilled = useRef(false);
@@ -591,6 +593,7 @@ function App({ site, dedicated = false }) {
     try {
       const response = await api.likeProfile(token, profileId, options);
       setHookFor(null);
+      setHookQuote('');
       setHookText('');
       await loadDashboard(token);
 
@@ -1147,6 +1150,7 @@ function App({ site, dedicated = false }) {
                 <button type="button" className={deckMode ? 'active' : ''} onClick={() => { setDeckMode(true); localStorage.setItem('lifys-deck', 'deck'); }}>🃏 {t('Cartes')}</button>
                 <button type="button" className={deckMode ? '' : 'active'} onClick={() => { setDeckMode(false); localStorage.setItem('lifys-deck', 'grid'); }}>▦ {t('Grille')}</button>
               </div>
+              <DailyPick token={token} t={t} refreshKey={profiles.length} onLike={(id) => handleLike(id)} onPass={handlePass} />
               {deckMode ? (
                 <SwipeDeck profiles={profiles} t={t} canSuperLike={site === 'amoureux'} onLike={(id) => handleLike(id)} onPass={handlePass} onSuperLike={(id) => handleLike(id, { superLike: true })} />
               ) : (
@@ -1169,7 +1173,7 @@ function App({ site, dedicated = false }) {
                           {person.compatibility.reasons.length ? <small> — {person.compatibility.reasons.map((reason) => t(reason)).join(', ')}</small> : null}
                         </p>
                       ) : null}
-                      <DetailChips person={person} t={t} />
+                      <DetailChips person={person} t={t} onReact={(details) => { setHookFor(person.id); setHookQuote(`💬 « ${t(details.promptQ)} » — ${`${details.promptA}`.slice(0, 80)}`); }} />
                       <p>{person.bio || t('Profil en cours de complétion.')}</p>
                       <div className="interest-row">
                         {(person.interests.length ? person.interests : ['profil']).map((item) => (
@@ -1188,7 +1192,8 @@ function App({ site, dedicated = false }) {
                       ) : null}
                     </div>
                     {hookFor === person.id ? (
-                      <form className="hook-form" onSubmit={(event) => { event.preventDefault(); handleLike(person.id, { note: hookText }); }}>
+                      <form className="hook-form" onSubmit={(event) => { event.preventDefault(); handleLike(person.id, { note: `${hookQuote ? `${hookQuote}\n` : ''}${hookText}`.slice(0, 280) }); }}>
+                        {hookQuote ? <p className="hook-quote">{hookQuote}</p> : null}
                         <textarea rows="2" maxLength="280" value={hookText} onChange={(event) => setHookText(event.target.value)} placeholder={t('Présentez-vous en une phrase…')} />
                         <button type="submit" className="primary-button" disabled={!hookText.trim()}>{t('Envoyer et se connecter')}</button>
                       </form>

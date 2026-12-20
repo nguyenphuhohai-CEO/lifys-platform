@@ -731,14 +731,23 @@ export function createApp(config) {
     });
   });
 
+  app.get('/api/daily', requireAuth, requireVerified, (req, res) => {
+    res.json({ profile: database.getDailyPick(req.auth.userId) });
+  });
+
   app.post('/api/interactions/like', requireAuth, requireVerified, (req, res, next) => {
     try {
       if (!req.body.profileId) {
         throw createHttpError(400, 'profileId est requis.');
       }
 
+      const checkedNote = req.body.note ? checkMessage(`${req.body.note}`) : { ok: true, text: '' };
+      if (!checkedNote.ok) {
+        throw createHttpError(400, checkedNote.reason);
+      }
+
       const result = database.likeProfile(req.auth.userId, req.body.profileId, {
-        note: req.body.note,
+        note: checkedNote.text,
         superLike: req.body.superLike === true,
       });
       if (result.limited) {

@@ -1168,3 +1168,20 @@ test('partage de rendez-vous : lien privé et check-in', async () => {
     await server.close();
   }
 });
+test('le jour J est stable sur la journée et une accroche contenant un lien est refusée', async () => {
+  const server = await startTestServer();
+  try {
+    const a = await registerUser(server.baseUrl, 'dj-a@example.com', { mode: 'amical' });
+    await registerUser(server.baseUrl, 'dj-b@example.com', { mode: 'amical' });
+    await registerUser(server.baseUrl, 'dj-c@example.com', { mode: 'amical' });
+    const first = await request(server.baseUrl, '/api/daily', { headers: a.auth });
+    const second = await request(server.baseUrl, '/api/daily', { headers: a.auth });
+    assert.equal(first.status, 200);
+    assert.ok(first.body.profile?.id);
+    assert.equal(first.body.profile.id, second.body.profile.id);
+    const like = await request(server.baseUrl, '/api/interactions/like', { method: 'POST', headers: a.auth, body: JSON.stringify({ profileId: first.body.profile.id, note: 'écris-moi sur http://spam.com' }) });
+    assert.equal(like.status, 400);
+  } finally {
+    await server.close();
+  }
+});

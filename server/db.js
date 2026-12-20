@@ -1047,7 +1047,31 @@ export function createDatabase(databaseFile, options = {}) {
     return profile;
   }
 
+  // Profils que j'ai likés : leurs centres d'intérêt servent à affiner le classement.
+  function likedInterestWeights(userId) {
+    const weights = new Map();
+    const liked = db.prepare('SELECT p.interests FROM likes l JOIN profiles p ON p.user_id = l.target_user_id WHERE l.user_id = ? ORDER BY l.created_at DESC LIMIT 50').all(userId);
+    for (const row of liked) {
+      let list = [];
+      try { list = JSON.parse(row.interests || '[]'); } catch { list = []; }
+      for (const item of list) {
+        const key = `${item}`.toLowerCase();
+        weights.set(key, (weights.get(key) ?? 0) + 1);
+      }
+    }
+    return weights;
+  }
+
+  function learnedBonus(weights, profile) {
+    let bonus = 0;
+    for (const item of profile.interests ?? []) {
+      bonus += Math.min(weights.get(`${item}`.toLowerCase()) ?? 0, 3);
+    }
+    return Math.min(bonus * 2, 12);
+  }
+
   function listDiscoveryProfiles(userId, filters = {}) {
+    const weights = likedInterestWeights(userId);
     const hiddenUserIds = new Set(statements.hiddenTargetIds.all(userId, userId).map((row) => row.id));
     const activeMode = `${filters.activeMode ?? 'all'}`;
     const siteMode = statements.findProfileByUserId.get(userId)?.mode ?? null;
@@ -1085,7 +1109,17 @@ export function createDatabase(databaseFile, options = {}) {
       .map((profile) => ({ ...profile, distanceKm: currentProfile ? distanceKm(currentProfile.city, profile.city) : null }))
       .filter((profile) => !minScore || (profile.compatibility?.score ?? 0) >= minScore)
       .filter((profile) => !maxKm || (profile.distanceKm !== null && profile.distanceKm <= maxKm))
-      .sort((left, right) => Number(right.boosted) - Number(left.boosted) || (right.compatibility?.score ?? 0) - (left.compatibility?.score ?? 0));
+      .sort((left, right) => Number(right.boosted) - Number(left.boosted)
+        || ((right.compatibility?.score ?? 0) + learnedBonus(weights, right)) - ((left.compatibility?.score ?? 0) + learnedBonus(weights, left)));
+  }
+
+  // « Le jour J » : une suggestion par jour, stable sur la journée, tirée parmi les meilleurs profils.
+  function getDailyPick(userId) {
+    const candidates = listDiscoveryProfiles(userId, {}).slice(0, 5);
+    if (!candidates.length) return null;
+    const day = new Date().toISOString().slice(0, 10);
+    const hash = crypto.createHash('sha256').update(`${userId}:${day}`).digest().readUInt32BE(0);
+    return candidates[hash % candidates.length];
   }
 
   // Amis d'amis (degré 2) et amis des amis des amis (degré 3), via les matchs existants.
@@ -1797,6 +1831,7 @@ export function createDatabase(databaseFile, options = {}) {
   return {
     db,
     listDateShares,
+    getDailyPick,
     createDateShare,
     checkInDateShare,
     deleteDateShare,
