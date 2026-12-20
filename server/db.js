@@ -549,6 +549,24 @@ export function createDatabase(databaseFile, options = {}) {
     to_id TEXT NOT NULL,
     kind TEXT NOT NULL
   )`);
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
+    CREATE INDEX IF NOT EXISTS idx_likes_target ON likes(target_user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_passes_target ON passes(target_user_id);
+    CREATE INDEX IF NOT EXISTS idx_matches_two ON matches(user_two_id);
+    CREATE INDEX IF NOT EXISTS idx_views_target ON profile_views(target_user_id, viewed_at);
+    CREATE INDEX IF NOT EXISTS idx_events_start ON events(starts_at);
+    CREATE INDEX IF NOT EXISTS idx_attendees_user ON event_attendees(user_id);
+    CREATE INDEX IF NOT EXISTS idx_event_msgs ON event_messages(event_id, id);
+    CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_user_id);
+    CREATE INDEX IF NOT EXISTS idx_reports_target ON reports(target_user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_analytics_day ON analytics_events(day, name);
+    CREATE INDEX IF NOT EXISTS idx_lobby_site ON lobby_messages(site, id);
+    CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_family_user ON family_members(user_id);
+    CREATE INDEX IF NOT EXISTS idx_shares_user ON date_shares(user_id);
+  `);
   if (!db.prepare('PRAGMA table_info(family_members)').all().some((column) => column.name === 'generation')) {
     db.exec('ALTER TABLE family_members ADD COLUMN generation INTEGER');
     const legacyGeneration = { grandparent: -2, parent: -1, uncle: -1, sibling: 0, cousin: 0, child: 1 };
