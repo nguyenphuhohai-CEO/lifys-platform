@@ -1377,3 +1377,25 @@ test('chat photos and compatibility questions with dealbreakers', async () => {
     await server.close();
   }
 });
+
+test('external photo moderation rejects flagged images and fails open', async () => {
+  const http = await import('node:http');
+  const flaggedBody = { flagged: true };
+  const stub = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(flaggedBody)); }); });
+  await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${stub.address().port}/check`;
+  const server = await startTestServer({ SEED_DEMO_DATA: 'false', PHOTO_MODERATION_URL: url });
+  try {
+    const a = await registerUser(server.baseUrl, 'pm@example.com', { mode: 'professionnel' });
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+    const send = () => fetch(server.baseUrl + '/api/profile/photos', { method: 'POST', headers: { ...a.auth, 'Content-Type': 'image/png' }, body: png });
+    assert.equal((await send()).status, 422);
+    flaggedBody.flagged = false;
+    assert.equal((await send()).status, 201);
+    await new Promise((resolve) => stub.close(resolve));
+    assert.equal((await send()).status, 201);
+  } finally {
+    await server.close();
+    stub.closeAllConnections?.();
+  }
+});

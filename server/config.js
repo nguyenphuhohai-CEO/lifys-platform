@@ -41,6 +41,10 @@ export function getConfig(overrides = {}) {
     nodeEnv,
     trustProxy: Number.isNaN(Number(trustProxy)) ? trustProxy : Number(trustProxy),
     appUrl: `${overrides.APP_URL ?? process.env.APP_URL ?? `http://localhost:${port}`}`.replace(/\/+$/, ''),
+    photoModeration: {
+      url: overrides.PHOTO_MODERATION_URL ?? process.env.PHOTO_MODERATION_URL ?? '',
+      key: overrides.PHOTO_MODERATION_KEY ?? process.env.PHOTO_MODERATION_KEY ?? '',
+    },
     smtpUrl,
     mailFrom: overrides.MAIL_FROM ?? process.env.MAIL_FROM ?? 'Lifys <no-reply@lifys.local>',
     billing: {

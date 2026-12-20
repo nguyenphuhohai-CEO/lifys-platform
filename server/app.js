@@ -19,6 +19,7 @@ import { checkMessage, maskInsults } from './content-filter.js';
 import { applyStripeEvent, createCheckoutSession, createPortalSession, getPlans, verifyStripeSignature } from './billing.js';
 import { buildVerificationEmail } from './email-templates.js';
 import { createMailer } from './mailer.js';
+import { createPhotoChecker } from './photo-check.js';
 import { isValidUnsubscribeToken } from './reminders.js';
 import { createOAuth, OAUTH_COOKIE, readCookie } from './oauth.js';
 import { createRateLimiter } from './rate-limit.js';
@@ -59,6 +60,8 @@ export function createApp(config) {
     requireEmailVerification: config.requireEmailVerification,
   });
   const mailer = createMailer(config);
+  const isPhotoAllowed = createPhotoChecker({ ...config.photoModeration });
+  const PHOTO_REFUSED = 'Cette photo a été refusée par le contrôle de contenu.';
   const push = createPush(config);
   const uploads = createUploadStore(config.uploadDir);
   const selfies = createSelfieStore(`${config.uploadDir.replace(/[\\/]+$/, '')}-selfies`);
@@ -633,13 +636,14 @@ export function createApp(config) {
     requireAuth,
     uploadLimiter,
     express.raw({ type: UPLOAD_MIME_TYPES, limit: MAX_UPLOAD_BYTES }),
-    (req, res, next) => {
+    async (req, res, next) => {
       try {
         if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
           throw createHttpError(415, 'Envoyez une image JPEG, PNG ou WebP.');
         }
         const current = database.getProfileByUserId(req.auth.userId)?.avatar ?? '';
         if (!detectImageType(req.body)) throw createHttpError(415, 'Envoyez une image JPEG, PNG ou WebP.');
+        if (!(await isPhotoAllowed(req.body))) throw createHttpError(422, PHOTO_REFUSED);
         uploads.removeAllForUser(req.auth.userId, [current, ...(database.getProfileByUserId(req.auth.userId)?.photos ?? [])]);
         const url = uploads.save(req.auth.userId, req.body);
         res.status(201).json({ url });
@@ -654,7 +658,7 @@ export function createApp(config) {
     requireAuth,
     uploadLimiter,
     express.raw({ type: UPLOAD_MIME_TYPES, limit: MAX_UPLOAD_BYTES }),
-    (req, res, next) => {
+    async (req, res, next) => {
       try {
         if (!Buffer.isBuffer(req.body) || !detectImageType(req.body)) {
           throw createHttpError(415, 'Envoyez une image JPEG, PNG ou WebP.');
@@ -662,6 +666,7 @@ export function createApp(config) {
         if ((database.getProfileByUserId(req.auth.userId)?.photos ?? []).length >= 4) {
           throw createHttpError(409, 'Vous pouvez ajouter 4 photos supplémentaires au maximum.');
         }
+        if (!(await isPhotoAllowed(req.body))) throw createHttpError(422, PHOTO_REFUSED);
         const url = uploads.save(req.auth.userId, req.body);
         res.status(201).json({ profile: database.addProfilePhoto(req.auth.userId, url) });
       } catch (error) {
@@ -976,8 +981,9 @@ export function createApp(config) {
     requireAuth,
     requireVerified,
     express.raw({ type: UPLOAD_MIME_TYPES, limit: MAX_UPLOAD_BYTES }),
-    (req, res, next) => {
+    async (req, res, next) => {
       try {
+        if (Buffer.isBuffer(req.body) && detectImageType(req.body) && !(await isPhotoAllowed(req.body))) throw createHttpError(422, PHOTO_REFUSED);
         const name = Buffer.isBuffer(req.body) ? voices.saveImage(req.auth.userId, req.body) : null;
         if (!name) throw createHttpError(415, 'Envoyez une image JPEG, PNG ou WebP.');
         const conversation = database.addMessage(req.auth.userId, req.params.conversationId, '📷', { kind: 'image', media: name });

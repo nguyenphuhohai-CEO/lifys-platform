@@ -1025,5 +1025,6 @@ export const ROWS = [
   ['Nom de la recherche', 'Search name', 'Nombre de la búsqueda', 'Tên tìm kiếm'],
   ['Sauvegarder ces filtres', 'Save these filters', 'Guardar estos filtros', 'Lưu các bộ lọc này'],
   ['Vous êtes hors ligne : les données affichées peuvent être anciennes.', 'You are offline: the data shown may be out of date.', 'Estás sin conexión: los datos mostrados pueden estar desactualizados.', 'Bạn đang ngoại tuyến: dữ liệu hiển thị có thể đã cũ.'],
+  ['Cette photo a été refusée par le contrôle de contenu.', 'This photo was rejected by the content check.', 'Esta foto fue rechazada por el control de contenido.', 'Ảnh này bị từ chối bởi bộ kiểm duyệt nội dung.'],
 ];
 
