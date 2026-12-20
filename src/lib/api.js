@@ -187,11 +187,23 @@ export const api = {
   getConversations(token) {
     return apiRequest('/api/conversations', { token });
   },
-  sendMessage(token, conversationId, text) {
+  sendTyping(token, conversationId) {
+    return apiRequest(`/api/conversations/${conversationId}/typing`, { method: 'POST', token });
+  },
+  getTyping(token, conversationId) {
+    return apiRequest(`/api/conversations/${conversationId}/typing`, { token });
+  },
+  getNotifyPrefs(token) {
+    return apiRequest('/api/notifications/prefs', { token });
+  },
+  setNotifyPrefs(token, prefs) {
+    return apiRequest('/api/notifications/prefs', { method: 'PUT', token, body: prefs });
+  },
+  sendMessage(token, conversationId, text, replyTo) {
     return apiRequest(`/api/conversations/${conversationId}/messages`, {
       method: 'POST',
       token,
-      body: { text },
+      body: { text, replyTo },
     });
   },
   resetPrototype(token) {
@@ -288,7 +300,7 @@ export const api = {
     return apiRequest('/api/friends-of-friends', { token });
   },
   reactToMessage(token, messageId, emoji) {
-    return apiRequest(`/api/messages/${messageId}/reaction`, { method: 'POST', token, body: JSON.stringify({ emoji }) });
+    return apiRequest(`/api/messages/${messageId}/reaction`, { method: 'POST', token, body: { emoji } });
   },
   viewProfile(token, profileId) {
     return apiRequest(`/api/profiles/${profileId}/view`, { method: 'POST', token });

@@ -800,6 +800,24 @@ export function createApp(config) {
     }
   });
 
+  app.get('/api/notifications/prefs', requireAuth, (req, res) => {
+    res.json({ prefs: database.getNotifyPrefs(req.auth.userId) });
+  });
+  app.put('/api/notifications/prefs', requireAuth, (req, res) => {
+    res.json({ prefs: database.setNotifyPrefs(req.auth.userId, req.body) });
+  });
+
+  const typingState = new Map();
+  app.post('/api/conversations/:conversationId/typing', requireAuth, requireVerified, (req, res) => {
+    typingState.set(`${req.params.conversationId}:${req.auth.userId}`, Date.now());
+    res.status(204).end();
+  });
+  app.get('/api/conversations/:conversationId/typing', requireAuth, requireVerified, (req, res) => {
+    const other = database.getConversationRecipientId(req.params.conversationId, req.auth.userId);
+    const at = other ? typingState.get(`${req.params.conversationId}:${other}`) : 0;
+    res.json({ typing: Boolean(at) && Date.now() - at < 5000 });
+  });
+
   app.post('/api/profiles/:profileId/view', requireAuth, requireVerified, (req, res) => {
     database.recordProfileView(req.auth.userId, req.params.profileId);
     res.status(204).end();
@@ -958,7 +976,7 @@ export function createApp(config) {
         throw createHttpError(400, checked.reason);
       }
 
-      const conversation = database.addMessage(req.auth.userId, req.params.conversationId, checked.text);
+      const conversation = database.addMessage(req.auth.userId, req.params.conversationId, checked.text, { replyTo: req.body.replyTo });
       if (!conversation) {
         throw createHttpError(404, 'Conversation introuvable.');
       }

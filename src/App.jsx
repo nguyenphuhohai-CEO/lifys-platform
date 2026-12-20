@@ -10,6 +10,8 @@ import DailyPick from './components/DailyPick';
 import Completeness from './components/Completeness';
 import ReactionBar from './components/ReactionBar';
 import VisitorsPanel from './components/VisitorsPanel';
+import Preferences from './components/Preferences';
+import SafetyTips from './components/SafetyTips';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
@@ -123,6 +125,9 @@ function App({ site, dedicated = false }) {
   const [conversations, setConversations] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [draftMessage, setDraftMessage] = useState('');
+  const [replyTo, setReplyTo] = useState(null);
+  const [convSearch, setConvSearch] = useState('');
+  const [otherTyping, setOtherTyping] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [cityQuery, setCityQuery] = useState('');
   const [ageRange, setAgeRange] = useState({ min: '', max: '' });
@@ -622,6 +627,17 @@ function App({ site, dedicated = false }) {
     }
   };
 
+  useEffect(() => {
+    if (view !== 'messages' || !token || !selectedConversation) {
+      setOtherTyping(false);
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      api.getTyping(token, selectedConversation).then((result) => setOtherTyping(Boolean(result.typing))).catch(() => {});
+    }, 2500);
+    return () => { window.clearInterval(timer); setOtherTyping(false); };
+  }, [view, token, selectedConversation]);
+
   const handleReact = async (messageId, emoji) => {
     try {
       const response = await api.reactToMessage(token, messageId, emoji);
@@ -674,11 +690,12 @@ function App({ site, dedicated = false }) {
     setMessageSending(true);
 
     try {
-      const response = await api.sendMessage(token, selectedConversationData.id, text);
+      const response = await api.sendMessage(token, selectedConversationData.id, text, replyTo?.id);
       setConversations((current) => current.map((conversation) => (
         conversation.id === response.conversation.id ? response.conversation : conversation
       )));
       setDraftMessage('');
+      setReplyTo(null);
       setPageError('');
     } catch (error) {
       handleApiError(error, t('Impossible d’envoyer le message.'));
@@ -1313,7 +1330,11 @@ function App({ site, dedicated = false }) {
                 <EmptyState title={t('Aucune conversation')} description={t('Un match ouvre automatiquement un canal de discussion.')} actionLabel={t('Trouver un match')} onAction={() => setCurrentView('discover')} />
               ) : (
                 <div className="conversation-list">
-                  {conversations.map((conversation) => (
+                  <input type="search" className="conversation-search" placeholder={t('Rechercher une conversation ou un message…')} aria-label={t('Rechercher une conversation ou un message…')} value={convSearch} onChange={(event) => setConvSearch(event.target.value)} />
+                  {conversations.filter((conversation) => {
+                    const needle = convSearch.trim().toLowerCase();
+                    return !needle || conversation.name.toLowerCase().includes(needle) || conversation.messages.some((message) => (message.text ?? '').toLowerCase().includes(needle));
+                  }).map((conversation) => (
                     <button
                       key={conversation.id}
                       type="button"
@@ -1343,6 +1364,7 @@ function App({ site, dedicated = false }) {
                     </div>
                   </div>
                   <ExpiryNotice expiresAt={selectedConversationData.expiresAt} />
+                  {selectedConversationData.messages.length <= 6 ? <SafetyTips t={t} /> : null}
                   <DateShare token={token} withName={selectedConversationData.name} t={t} onError={handleApiError} showToast={showToast} />
 
                   <div className="chat-body" aria-live="polite">
@@ -1353,7 +1375,9 @@ function App({ site, dedicated = false }) {
                         ) : JITSI_LINK.test(message.text) ? (
                           <a href={message.text} target="_blank" rel="noopener noreferrer">📹 {t('Rejoindre l’appel vidéo')}</a>
                         ) : message.text}
+                        {message.replyTo ? <small className="reply-quote">↩ {message.replyTo.text.slice(0, 80)}</small> : null}
                         <ReactionBar message={message} onReact={handleReact} t={t} />
+                        <button type="button" className="reaction-toggle" aria-label={t('Répondre')} onClick={() => setReplyTo({ id: message.id, text: message.text })}>↩</button>
                         {message.sender === 'them' ? (
                           <small className="bubble-report"><ReportInline token={token} target={{ messageId: message.id }} t={t} onError={handleApiError} showToast={showToast} /></small>
                         ) : null}
@@ -1373,6 +1397,8 @@ function App({ site, dedicated = false }) {
                     </div>
                   ) : null}
 
+                  {otherTyping ? <small className="typing-indicator">{t('{name} est en train d’écrire…', { name: selectedConversationData.name })}</small> : null}
+                  {replyTo ? <small className="reply-quote">↩ {t('Réponse à')} : {replyTo.text.slice(0, 80)} <button type="button" className="reaction-toggle" aria-label={t('Annuler')} onClick={() => setReplyTo(null)}>✕</button></small> : null}
                   <div className="composer">
                     <button type="button" className="secondary-button" title={t('Lancer un appel vidéo')} aria-label={t('Lancer un appel vidéo')} disabled={messageSending} onClick={() => handleSendMessage(createVideoRoomLink())}>📹</button>
                     <VoiceRecorder token={token} conversationId={selectedConversationData.id} t={t} disabled={messageSending} onError={handleApiError} onSent={(updated) => setConversations((current) => current.map((conversation) => (conversation.id === updated.id ? updated : conversation)))} />
@@ -1386,7 +1412,7 @@ function App({ site, dedicated = false }) {
                       type="text"
                       placeholder={t('Écrire un message…')}
                       value={draftMessage}
-                      onChange={(event) => setDraftMessage(event.target.value)}
+                      onChange={(event) => { setDraftMessage(event.target.value); if (token && selectedConversationData) api.sendTyping(token, selectedConversationData.id).catch(() => {}); }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter') {
                           event.preventDefault();
@@ -1504,6 +1530,7 @@ function App({ site, dedicated = false }) {
               <aside className="profile-preview">
                 <p className="eyebrow">{t('Aperçu')}</p>
                 <Completeness draft={profileDraft} photos={profile.photos} t={t} />
+                <Preferences token={token} t={t} onError={handleApiError} />
                 <VisitorsPanel token={token} t={t} isPremium={isPremium} onUpgrade={() => setView('pricing')} />
                 <Avatar className="profile-preview-avatar" src={profileDraft.avatar} alt={profileDraft.name || t('Votre profil')} fallback={profileDraft.name || 'Lifys'} />
                 <PhotoStrip photos={profile.photos} />

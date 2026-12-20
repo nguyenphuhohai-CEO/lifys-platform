@@ -14,12 +14,20 @@ export function isValidUnsubscribeToken(config, userId, token) {
   return expected.length === given.length && crypto.timingSafeEqual(expected, given);
 }
 
-function buildReminderEmail({ unread, expiring }, link, unsubscribeLink) {
+function buildReminderEmail({ unread, expiring, likes = 0, visits = 0 }, link, unsubscribeLink) {
   const parts = [];
   const partsEn = [];
   if (unread) {
     parts.push(`${unread} message(s) non lu(s)`);
     partsEn.push(`${unread} unread message(s)`);
+  }
+  if (likes) {
+    parts.push(`${likes} nouveau(x) like(s)`);
+    partsEn.push(`${likes} new like(s)`);
+  }
+  if (visits) {
+    parts.push(`${visits} visite(s) de votre profil`);
+    partsEn.push(`${visits} profile visit(s)`);
   }
   if (expiring) {
     parts.push(`${expiring} match(s) qui expire(nt) dans moins de 12 h`);
@@ -61,6 +69,9 @@ export async function runReminders({ db, mailer, config, now = new Date() }) {
     SELECT COUNT(*) AS n FROM matches
     WHERE (user_one_id = @u OR user_two_id = @u) AND expires_at IS NOT NULL AND expires_at > @now AND expires_at <= @soon
   `);
+  const likesStmt = db.prepare('SELECT COUNT(*) AS n FROM likes WHERE target_user_id = ? AND created_at > ?');
+  const visitsStmt = db.prepare('SELECT COUNT(*) AS n FROM profile_views WHERE target_user_id = ? AND viewed_at > ?');
+  const prefsStmt = db.prepare('SELECT notify_prefs FROM users WHERE id = ?');
   const mark = db.prepare('UPDATE users SET last_reminder_at = ? WHERE email = (SELECT email FROM users WHERE id = ?)');
 
   const seen = new Set();
@@ -68,12 +79,17 @@ export async function runReminders({ db, mailer, config, now = new Date() }) {
   for (const user of users) {
     if (seen.has(user.email)) continue;
     seen.add(user.email);
-    const unread = unreadStmt.get({ u: user.id, now: nowIso }).n;
-    const expiring = expiringStmt.get({ u: user.id, now: nowIso, soon: soonIso }).n;
-    if (!unread && !expiring) continue;
+    let prefs = {};
+    try { prefs = JSON.parse(prefsStmt.get(user.id)?.notify_prefs || '{}'); } catch { prefs = {}; }
+    const wants = (key) => prefs[key] !== false;
+    const unread = wants('messages') ? unreadStmt.get({ u: user.id, now: nowIso }).n : 0;
+    const expiring = wants('messages') ? expiringStmt.get({ u: user.id, now: nowIso, soon: soonIso }).n : 0;
+    const likes = wants('likes') ? likesStmt.get(user.id, dueBefore).n : 0;
+    const visits = wants('visits') ? visitsStmt.get(user.id, dueBefore).n : 0;
+    if (!unread && !expiring && !likes && !visits) continue;
     const unsubscribeLink = `${config.appUrl}/api/reminders/unsubscribe?u=${user.id}&t=${unsubscribeToken(config, user.id)}`;
     try {
-      await mailer.send({ to: user.email, ...buildReminderEmail({ unread, expiring }, config.appUrl, unsubscribeLink) });
+      await mailer.send({ to: user.email, ...buildReminderEmail({ unread, expiring, likes, visits }, config.appUrl, unsubscribeLink) });
       mark.run(nowIso, user.id);
       sent += 1;
     } catch (error) {

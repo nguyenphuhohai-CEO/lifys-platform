@@ -1302,3 +1302,37 @@ test('message reactions and profile visitors with incognito', async () => {
     await server.close();
   }
 });
+test('reply-to, typing indicator and notification prefs', async () => {
+  const server = await startTestServer({ SEED_DEMO_DATA: 'false' });
+  try {
+    const a = await registerUser(server.baseUrl, 'ra@example.com', { mode: 'professionnel' });
+    const b = await registerUser(server.baseUrl, 'rb@example.com', { mode: 'professionnel' });
+    const complete = (auth, name) => request(server.baseUrl, '/api/profile', {
+      method: 'PUT', headers: auth,
+      body: JSON.stringify({ name, age: 30, city: 'Paris', bio: 'Profil complet pour tester les reponses.', interests: ['design'], mode: 'professionnel', avatar: '' }),
+    });
+    const pa = await complete(a.auth, 'Ava');
+    const pb = await complete(b.auth, 'Noah');
+    const post = (auth, path, body) => request(server.baseUrl, path, { method: 'POST', headers: auth, body: body ? JSON.stringify(body) : undefined });
+    await post(b.auth, '/api/interactions/like', { profileId: pa.body.profile.id });
+    await post(a.auth, '/api/interactions/like', { profileId: pb.body.profile.id });
+    const conv = (await request(server.baseUrl, '/api/conversations', { headers: a.auth })).body.conversations[0];
+    await post(a.auth, `/api/conversations/${conv.id}/messages`, { text: 'Premier' });
+    const first = (await request(server.baseUrl, '/api/conversations', { headers: b.auth })).body.conversations[0].messages[0];
+    await post(b.auth, `/api/conversations/${conv.id}/messages`, { text: 'Reponse', replyTo: first.id });
+    const msgs = (await request(server.baseUrl, '/api/conversations', { headers: a.auth })).body.conversations[0].messages;
+    assert.equal(msgs[2].replyTo.text.startsWith('Bonjour'), true);
+
+    assert.equal((await request(server.baseUrl, `/api/conversations/${conv.id}/typing`, { headers: a.auth })).body.typing, false);
+    await post(b.auth, `/api/conversations/${conv.id}/typing`);
+    assert.equal((await request(server.baseUrl, `/api/conversations/${conv.id}/typing`, { headers: a.auth })).body.typing, true);
+
+    const defaults = await request(server.baseUrl, '/api/notifications/prefs', { headers: a.auth });
+    assert.equal(defaults.body.prefs.likes, true);
+    const saved = await request(server.baseUrl, '/api/notifications/prefs', { method: 'PUT', headers: a.auth, body: JSON.stringify({ likes: false }) });
+    assert.equal(saved.body.prefs.likes, false);
+    assert.equal(saved.body.prefs.messages, true);
+  } finally {
+    await server.close();
+  }
+});

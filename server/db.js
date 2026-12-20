@@ -381,6 +381,9 @@ export function createDatabase(databaseFile, options = {}) {
     db.exec('ALTER TABLE matches ADD COLUMN expires_at TEXT');
   }
   const messageColumns = new Set(db.prepare('PRAGMA table_info(messages)').all().map((column) => column.name));
+  if (!messageColumns.has('reply_to')) {
+    db.exec('ALTER TABLE messages ADD COLUMN reply_to TEXT');
+  }
   if (!messageColumns.has('read_at')) {
     db.exec('ALTER TABLE messages ADD COLUMN read_at TEXT');
     db.exec('UPDATE messages SET read_at = created_at');
@@ -454,7 +457,7 @@ export function createDatabase(databaseFile, options = {}) {
   }
   db.exec('UPDATE users SET email_verified_at = created_at WHERE is_demo = 1 AND email_verified_at IS NULL');
   const lateUserColumns = new Set(db.prepare('PRAGMA table_info(users)').all().map((column) => column.name));
-  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT'], ['streak', 'INTEGER NOT NULL DEFAULT 0'], ['streak_day', 'TEXT'], ['last_active_at', 'TEXT']]) {
+  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT'], ['streak', 'INTEGER NOT NULL DEFAULT 0'], ['streak_day', 'TEXT'], ['last_active_at', 'TEXT'], ['notify_prefs', 'TEXT']]) {
     if (!lateUserColumns.has(column)) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
   }
   db.exec(`CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -687,6 +690,7 @@ export function createDatabase(databaseFile, options = {}) {
     `),
     listMessagesForConversation: db.prepare(`
       SELECT messages.public_id, messages.content, messages.created_at, messages.sender_user_id, messages.read_at, messages.kind, messages.media,
+        messages.reply_to, (SELECT content FROM messages r WHERE r.public_id = messages.reply_to) AS reply_text,
         (SELECT emoji FROM message_reactions WHERE message_id = messages.id AND user_id = @user_id) AS my_reaction,
         (SELECT emoji FROM message_reactions WHERE message_id = messages.id AND user_id != @user_id LIMIT 1) AS their_reaction
       FROM messages
@@ -1396,6 +1400,7 @@ export function createDatabase(databaseFile, options = {}) {
         readAt: message.read_at,
         kind: message.kind,
         voice: message.kind === 'voice' ? message.public_id : undefined,
+        replyTo: message.reply_to ? { id: message.reply_to, text: message.reply_text ?? '' } : null,
         reaction: message.my_reaction ?? null,
         theirReaction: message.their_reaction ?? null,
       })),
@@ -1418,6 +1423,20 @@ export function createDatabase(databaseFile, options = {}) {
       db.prepare('INSERT INTO message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?) ON CONFLICT(message_id, user_id) DO UPDATE SET emoji = excluded.emoji').run(message.id, userId, emoji);
     }
     return listConversationsForUser(userId).find((item) => item.id === message.conversation_public_id) ?? null;
+  }
+
+  function getNotifyPrefs(userId) {
+    let prefs = {};
+    try { prefs = JSON.parse(db.prepare('SELECT notify_prefs FROM users WHERE id = ?').get(userId)?.notify_prefs || '{}'); } catch { prefs = {}; }
+    return { messages: prefs.messages !== false, likes: prefs.likes !== false, visits: prefs.visits !== false };
+  }
+
+  function setNotifyPrefs(userId, input) {
+    const current = getNotifyPrefs(userId);
+    const next = {};
+    for (const key of Object.keys(current)) next[key] = typeof input?.[key] === 'boolean' ? input[key] : current[key];
+    db.prepare('UPDATE users SET notify_prefs = ? WHERE id = ?').run(JSON.stringify(next), userId);
+    return next;
   }
 
   function isIncognito(userId) {
@@ -1468,7 +1487,7 @@ export function createDatabase(databaseFile, options = {}) {
     return row?.media ?? null;
   }
 
-  function addMessage(userId, conversationPublicId, text, { kind = 'text', media = '' } = {}) {
+  function addMessage(userId, conversationPublicId, text, { kind = 'text', media = '', replyTo = '' } = {}) {
     const conversation = statements.findConversationContext.get(conversationPublicId);
     if (!conversation || (conversation.user_one_id !== userId && conversation.user_two_id !== userId)) {
       return null;
@@ -1482,7 +1501,11 @@ export function createDatabase(databaseFile, options = {}) {
     if (isExpired(match?.expires_at)) {
       return null;
     }
-    statements.insertMessage.run(createPublicId('message'), conversation.id, userId, `${text}`.trim(), now(), kind, media);
+    const messagePublicId = createPublicId('message');
+    statements.insertMessage.run(messagePublicId, conversation.id, userId, `${text}`.trim(), now(), kind, media);
+    if (replyTo && db.prepare('SELECT 1 FROM messages WHERE public_id = ? AND conversation_id = ?').get(`${replyTo}`, conversation.id)) {
+      db.prepare('UPDATE messages SET reply_to = ? WHERE public_id = ?').run(`${replyTo}`, messagePublicId);
+    }
     db.prepare('UPDATE matches SET expires_at = NULL WHERE id = (SELECT match_id FROM conversations WHERE id = ?)').run(conversation.id);
     return listConversationsForUser(userId).find((item) => item.id === conversationPublicId) ?? null;
   }
@@ -2014,6 +2037,8 @@ export function createDatabase(databaseFile, options = {}) {
     passProfile,
     rewindPass,
     setReaction,
+    getNotifyPrefs,
+    setNotifyPrefs,
     recordProfileView,
     listProfileVisitors,
     listMatchesForUser,

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import HubPage from './pages/HubPage';
@@ -8,7 +8,10 @@ import InfoPage from './pages/InfoPage';
 import { getInfoPage, getLegalPage, getModeFromPathname } from './utils/routing';
 import { fetchSiteOnly, getSiteFromHostname } from './utils/siteLock';
 import { I18nProvider } from './i18n';
+import { applyStoredTheme } from './components/Preferences';
 import './styles.css';
+
+applyStoredTheme();
 
 const DEDICATED_TITLES = {
   amical: 'Lifys Amis · Rencontres amicales',
