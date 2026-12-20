@@ -1479,3 +1479,6 @@ textarea:focus-visible {
 .streak-line { margin: 0 0 .5rem; font-weight: 600; }
 a:focus-visible, [role='button']:focus-visible, audio:focus-visible { outline: 3px solid #1a56db; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+[dir='rtl'] body { text-align: right; }
+[dir='rtl'] .skip-link { left: auto; right: 8px; }
