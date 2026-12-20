@@ -57,7 +57,7 @@ export function GalleryManager({ token, photos = [], t, onChange, onError }) {
           </div>
         ))}
       </div>
-      {photos.length < 4 ? <input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} disabled={busy} /> : null}
+      {photos.length < 4 ? <input type="file" aria-label={t('Photo de profil')} accept="image/jpeg,image/png,image/webp" onChange={upload} disabled={busy} /> : null}
       <small>{busy ? t('Envoi en cours…') : t('Jusqu’à 4 photos supplémentaires, ajoutées immédiatement à votre profil.')}</small>
       {error ? <small className="field-error">{error}</small> : null}
     </div>

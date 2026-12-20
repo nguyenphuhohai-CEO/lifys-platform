@@ -1488,3 +1488,8 @@ a:focus-visible, [role='button']:focus-visible, audio:focus-visible { outline: 3
 [data-theme='dark']{--bg:#14161c;--bg-strong:#1b1e27;--panel:rgba(30,33,43,.92);--panel-strong:#1e212b;--secondary:#e8ecf3;--secondary-soft:#222634;--text:#e8ecf3;--muted:#9aa5b5;--line:rgba(200,200,255,.14);--site-bg:#14161c}[data-theme='dark'] body{background:var(--bg);color:var(--text)}[data-theme='dark'] .reaction-picker{background:#2a2e3b}
 .chat-photo{max-width:220px;max-height:260px;border-radius:12px;display:block}
 .compat-panel{margin-bottom:12px}.compat-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.compat-badge{margin-left:6px;opacity:.85}.saved-filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.saved-filters-new{display:inline-flex;gap:6px}.offline-banner{background:#c47d16;color:#fff;padding:8px 12px;border-radius:12px;margin-bottom:10px;text-align:center}
+
+
+.modal-card .eyebrow { color: #cdbfff; }
+.site-tab.active { background: color-mix(in srgb, var(--primary) 62%, #000); border-color: color-mix(in srgb, var(--primary) 62%, #000); }
+.site-tab-body small { opacity: 1; }

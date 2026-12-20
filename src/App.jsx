@@ -1504,7 +1504,7 @@ function App({ site, dedicated = false }) {
 
                 <label>
                   <span>{t('Photo')}</span>
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoSelected} disabled={photoUploading} />
+                  <input type="file" aria-label={t('Photo de profil')} accept="image/jpeg,image/png,image/webp" onChange={handlePhotoSelected} disabled={photoUploading} />
                   <small>{photoUploading ? t('Envoi en cours…') : t('JPEG, PNG ou WebP, 3 Mo maximum.')}</small>
                   {profileDraft.avatar ? (
                     <button type="button" className="link-button" onClick={() => updateProfileField('avatar', '')}>{t('Retirer la photo')}</button>

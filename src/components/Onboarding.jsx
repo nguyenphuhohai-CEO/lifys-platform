@@ -105,7 +105,7 @@ export default function Onboarding({ token, site, brand, profile, t, onDone, onS
           <div className="profile-form">
             <p>{t('Un profil avec photo reçoit beaucoup plus de réponses et obtient le badge « vérifié ».')}</p>
             {draft.avatar ? <img className="onboarding-avatar" src={draft.avatar} alt="" /> : null}
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} disabled={busy} />
+            <input type="file" aria-label={t('Photo de profil')} accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} disabled={busy} />
             {errors.avatar ? <small className="field-error">{errors.avatar}</small> : null}
           </div>
         ) : null}
