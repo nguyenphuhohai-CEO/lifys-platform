@@ -597,6 +597,7 @@ export function createApp(config) {
       profile: database.getProfileByUserId(req.auth.userId),
       matches: database.listMatchesForUser(req.auth.userId),
       conversations: database.listConversationsForUser(req.auth.userId),
+      streak: database.touchStreak(req.auth.userId),
     });
   });
 
@@ -756,6 +757,10 @@ export function createApp(config) {
       }
 
       res.json(result);
+      if (result.matched && result.match) {
+        const target = database.getProfileByPublicId(req.body.profileId);
+        if (target) push.notify(database, target.userId, { title: 'Lifys 💞', body: 'Nouveau match !', url: '/' });
+      }
     } catch (error) {
       next(error);
     }

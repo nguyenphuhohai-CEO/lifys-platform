@@ -62,6 +62,17 @@ export const SITE_FIELDS = {
   ],
 };
 
+const COMMON_FIELDS = [
+  { id: 'gender', type: 'select', label: 'Genre', options: ['Femme', 'Homme', 'Non-binaire', 'Femme trans', 'Homme trans', 'Genre fluide', 'Autre', NO_ANSWER] },
+  { id: 'pronouns', type: 'select', label: 'Pronoms', options: ['elle', 'il', 'iel', 'elle/iel', 'il/iel', NO_ANSWER] },
+  { id: 'orientation', type: 'select', label: 'Orientation', options: ['Hétérosexuel(le)', 'Gay / lesbienne', 'Bisexuel(le)', 'Pansexuel(le)', 'Asexuel(le)', 'Autre', NO_ANSWER] },
+  { id: 'hideAge', type: 'bool', label: 'Masquer mon âge' },
+  { id: 'hideDistance', type: 'bool', label: 'Masquer ma distance' },
+  { id: 'paused', type: 'bool', label: 'Mettre mon profil en pause (invisible)' },
+  { id: 'travelCity', type: 'text', label: 'Ville de voyage (je cherche là-bas)' },
+];
+for (const site of Object.keys(SITE_FIELDS)) SITE_FIELDS[site].push(...COMMON_FIELDS);
+
 export const SOCIAL_NETWORKS = [
   { id: 'facebook', label: 'Facebook', icon: '📘', hosts: ['facebook.com', 'fb.com'] },
   { id: 'x', label: 'X (Twitter)', icon: '𝕏', hosts: ['x.com', 'twitter.com'] },

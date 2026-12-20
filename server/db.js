@@ -440,7 +440,7 @@ export function createDatabase(databaseFile, options = {}) {
   }
   db.exec('UPDATE users SET email_verified_at = created_at WHERE is_demo = 1 AND email_verified_at IS NULL');
   const lateUserColumns = new Set(db.prepare('PRAGMA table_info(users)').all().map((column) => column.name));
-  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT']]) {
+  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT'], ['streak', 'INTEGER NOT NULL DEFAULT 0'], ['streak_day', 'TEXT']]) {
     if (!lateUserColumns.has(column)) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
   }
   db.exec(`CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -1047,6 +1047,7 @@ export function createDatabase(databaseFile, options = {}) {
   // La photo d'un profil « flouté » reste masquée tant qu'il n'y a pas de match.
   function serializeForViewer(viewerId, row) {
     const profile = serializePublicProfile(row);
+    if (profile.details.hideAge) profile.age = null;
     if (profile.details.blurPhoto && !statements.findMatchByPairKey.get(pairKey(viewerId, row.user_id))) {
       return { ...profile, avatar: '', photos: [], photoHidden: true };
     }
@@ -1094,8 +1095,8 @@ export function createDatabase(databaseFile, options = {}) {
     return statements.listProfilesExcludingUser.all({ user_id: userId, include_unverified: requireEmailVerification ? 0 : 1 })
       .filter((row) => !hiddenUserIds.has(row.user_id))
       .map((row) => serializeForViewer(userId, row))
+      .filter((profile) => !profile.details.paused)
       .filter((profile) => !siteMode || profile.mode === siteMode)
-      .filter((profile) => activeMode === 'all' || profile.mode === activeMode)
       .filter((profile) => !city || profile.city.toLowerCase().includes(city))
       .filter((profile) => !ageMin || (profile.age ?? 0) >= ageMin)
       .filter((profile) => !ageMax || (profile.age ?? 0) <= ageMax)
@@ -1112,11 +1113,25 @@ export function createDatabase(databaseFile, options = {}) {
           .includes(query);
       })
       .map((profile) => (currentProfile ? { ...profile, compatibility: computeCompatibility(currentProfile, profile) } : profile))
-      .map((profile) => ({ ...profile, distanceKm: currentProfile ? distanceKm(currentProfile.city, profile.city) : null }))
+      .map((profile) => ({ ...profile, distanceKm: currentProfile && !profile.details.hideDistance ? distanceKm(currentProfile.details?.travelCity || currentProfile.city, profile.city) : null }))
       .filter((profile) => !minScore || (profile.compatibility?.score ?? 0) >= minScore)
       .filter((profile) => !maxKm || (profile.distanceKm !== null && profile.distanceKm <= maxKm))
       .sort((left, right) => Number(right.boosted) - Number(left.boosted)
         || ((right.compatibility?.score ?? 0) + learnedBonus(weights, right)) - ((left.compatibility?.score ?? 0) + learnedBonus(weights, left)));
+  }
+
+  // Série de jours consécutifs d'activité (une visite par jour) et badges associés.
+  function touchStreak(userId) {
+    const row = db.prepare('SELECT streak, streak_day FROM users WHERE id = ?').get(userId);
+    if (!row) return { count: 0, badges: [] };
+    const today = new Date().toISOString().slice(0, 10);
+    let count = row.streak ?? 0;
+    if (row.streak_day !== today) {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      count = row.streak_day === yesterday ? count + 1 : 1;
+      db.prepare('UPDATE users SET streak = ?, streak_day = ? WHERE id = ?').run(count, today, userId);
+    }
+    return { count, badges: [3, 7, 30].filter((days) => count >= days) };
   }
 
   // « Le jour J » : une suggestion par jour, stable sur la journée, tirée parmi les meilleurs profils.
@@ -1840,6 +1855,10 @@ export function createDatabase(databaseFile, options = {}) {
       matches: listMatchesForUser(userId),
       conversations: listConversationsForUser(userId),
       dateShares: listDateShares(userId),
+      familyMembers: db.prepare('SELECT relation, name, note, generation, created_at AS createdAt FROM family_members WHERE user_id = ?').all(userId),
+      familyLinks: db.prepare('SELECT from_id AS fromId, to_id AS toId, kind FROM family_links WHERE user_id = ?').all(userId),
+      lobbyMessages: db.prepare('SELECT name, site, kind, body, created_at AS createdAt FROM lobby_messages WHERE user_id = ? ORDER BY id').all(userId),
+      streak: { count: user.streak ?? 0, lastDay: user.streak_day ?? null },
     };
   }
 
@@ -1847,6 +1866,7 @@ export function createDatabase(databaseFile, options = {}) {
     db,
     listDateShares,
     getDailyPick,
+    touchStreak,
     getVoiceMedia,
     createDateShare,
     checkInDateShare,

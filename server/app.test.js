@@ -1207,4 +1207,30 @@ test('le jour J est stable sur la journée et une accroche contenant un lien est
   } finally {
     await server.close();
   }
+});test('inclusion, pause, série et export complet', async () => {
+  const server = await startTestServer();
+  try {
+    const a = await registerUser(server.baseUrl, 'inc-a@example.com', { mode: 'amical' });
+    const b = await registerUser(server.baseUrl, 'inc-b@example.com', { mode: 'amical' });
+    const boot = await request(server.baseUrl, '/api/bootstrap', { headers: a.auth });
+    assert.equal(boot.body.streak.count, 1);
+    assert.equal((await request(server.baseUrl, '/api/bootstrap', { headers: a.auth })).body.streak.count, 1);
+    const own = { ...(await request(server.baseUrl, '/api/profile', { headers: b.auth })).body.profile, name: 'Inclu Test', age: 30, city: 'Paris', bio: 'Bio de test inclusion' };
+    const save = (details) => request(server.baseUrl, '/api/profile', { method: 'PUT', headers: b.auth, body: JSON.stringify({ ...own, details }) });
+    const saved = await save({ gender: 'Non-binaire', pronouns: 'iel', hideAge: true, hideDistance: true, gender2: 'x' });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.profile.details.gender, 'Non-binaire');
+    assert.equal(saved.body.profile.details.gender2, undefined);
+    const seen = (await request(server.baseUrl, '/api/discovery', { headers: a.auth })).body.profiles.find((p) => p.name === own.name);
+    assert.ok(seen);
+    assert.equal(seen.age, null);
+    assert.equal(seen.distanceKm, null);
+    await save({ paused: true });
+    const after = (await request(server.baseUrl, '/api/discovery', { headers: a.auth })).body.profiles;
+    assert.ok(!after.some((p) => p.name === own.name));
+    const exported = (await request(server.baseUrl, '/api/account/export', { headers: b.auth })).body;
+    assert.ok(Array.isArray(exported.familyMembers) && Array.isArray(exported.lobbyMessages) && exported.streak);
+  } finally {
+    await server.close();
+  }
 });

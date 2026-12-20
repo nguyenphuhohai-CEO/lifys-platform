@@ -10,7 +10,7 @@ import DailyPick from './components/DailyPick';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
-import { ICEBREAKERS } from './data/icebreakers';
+import { DATE_IDEAS, ICEBREAKERS } from './data/icebreakers';
 import { OAUTH_BASE_URL } from './lib/api';
 import ProfileTrust from './components/ProfileTrust';
 
@@ -128,6 +128,7 @@ function App({ site, dedicated = false }) {
   const [tonightOnly, setTonightOnly] = useState(false);
   const [hookFor, setHookFor] = useState(null);
   const [hookQuote, setHookQuote] = useState('');
+  const [streak, setStreak] = useState(null);
   const [deckMode, setDeckMode] = useState(() => localStorage.getItem('lifys-deck') !== 'grid');
   const [hookText, setHookText] = useState('');
   const filtersPrefilled = useRef(false);
@@ -297,6 +298,7 @@ function App({ site, dedicated = false }) {
         interests: serializeInterests(bootstrapData.profile.interests),
       });
       setMatches(bootstrapData.matches);
+      setStreak(bootstrapData.streak ?? null);
       setConversations(bootstrapData.conversations);
       setProfiles(discoveryData.profiles);
       setSelectedConversation((current) => (
@@ -881,6 +883,7 @@ function App({ site, dedicated = false }) {
 
   return (
     <div className="app-shell" data-site={site}>
+      <a className="skip-link" href="#main-content">{t('Aller au contenu')}</a>
       <ToastRegion toasts={toasts} onDismiss={(toastId) => setToasts((current) => current.filter((item) => item.id !== toastId))} />
 
       <header className="topbar">
@@ -931,7 +934,7 @@ function App({ site, dedicated = false }) {
 
       {dedicated ? null : <SiteRail token={token} site={site} refreshKey={`${view}:${matches.length}:${conversations.length}:${profile?.age ?? ''}${profile?.city ?? ''}`} onSwitch={handleSiteChange} />}
 
-      <main className="page-shell">
+      <main className="page-shell" id="main-content" tabIndex={-1}>
         <section className="local-notice" aria-label={t('Information')}>
           <strong>{t('Version bêta')}</strong>
           <span>{t('Lifys ne vérifie pas l’identité de ses membres : restez prudent et signalez tout comportement abusif.')}</span>
@@ -1151,6 +1154,7 @@ function App({ site, dedicated = false }) {
                 <button type="button" className={deckMode ? 'active' : ''} onClick={() => { setDeckMode(true); localStorage.setItem('lifys-deck', 'deck'); }}>🃏 {t('Cartes')}</button>
                 <button type="button" className={deckMode ? '' : 'active'} onClick={() => { setDeckMode(false); localStorage.setItem('lifys-deck', 'grid'); }}>▦ {t('Grille')}</button>
               </div>
+              {streak?.count > 1 ? <p className="streak-line" role="status">🔥 {t('{n} jours de suite sur Lifys', { n: streak.count })}{streak.badges.length ? ` · 🏅 ${streak.badges[streak.badges.length - 1]} ${t('jours')}` : ''}</p> : null}
               <DailyPick token={token} t={t} refreshKey={profiles.length} onLike={(id) => handleLike(id)} onPass={handlePass} />
               {deckMode ? (
                 <SwipeDeck profiles={profiles} t={t} canSuperLike={site === 'amoureux'} onLike={(id) => handleLike(id)} onPass={handlePass} onSuperLike={(id) => handleLike(id, { superLike: true })} />
@@ -1337,6 +1341,7 @@ function App({ site, dedicated = false }) {
                       {(ICEBREAKERS[site] ?? []).map((text) => (
                         <button key={text} type="button" className="icebreaker" onClick={() => setDraftMessage(t(text))}>{t(text)}</button>
                       ))}
+                      <button type="button" className="icebreaker" onClick={() => { const ideas = DATE_IDEAS[site] ?? []; if (ideas.length) setDraftMessage(t(ideas[Math.floor(Math.random() * ideas.length)])); }}>💡 {t('Idée de rendez-vous')}</button>
                     </div>
                   ) : null}
 

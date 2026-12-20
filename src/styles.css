@@ -1474,3 +1474,8 @@ textarea:focus-visible {
 .voice-rec.recording { background: #e0245e; color: #fff; animation: pulse 1s infinite; }
 .bubble audio { max-width: 220px; height: 36px; }
 @keyframes pulse { 50% { opacity: .6; } }
+.skip-link { position: absolute; left: -999px; top: 0; z-index: 1000; background: #111; color: #fff; padding: .6rem 1rem; border-radius: 0 0 8px 0; }
+.skip-link:focus { left: 0; }
+.streak-line { margin: 0 0 .5rem; font-weight: 600; }
+a:focus-visible, [role='button']:focus-visible, audio:focus-visible { outline: 3px solid #1a56db; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
