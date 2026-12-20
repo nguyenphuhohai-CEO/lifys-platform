@@ -371,6 +371,12 @@ export function createDatabase(databaseFile, options = {}) {
     db.exec('ALTER TABLE messages ADD COLUMN read_at TEXT');
     db.exec('UPDATE messages SET read_at = created_at');
   }
+  if (!messageColumns.has('kind')) {
+    db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
+  }
+  if (!messageColumns.has('media')) {
+    db.exec("ALTER TABLE messages ADD COLUMN media TEXT NOT NULL DEFAULT ''");
+  }
   const reportColumns = new Set(db.prepare('PRAGMA table_info(reports)').all().map((column) => column.name));
   for (const [column, definition] of [
     ['content_kind', "TEXT NOT NULL DEFAULT 'profile'"],
@@ -614,8 +620,8 @@ export function createDatabase(databaseFile, options = {}) {
     `),
     findConversationByMatchId: db.prepare(`SELECT * FROM conversations WHERE match_id = ?`),
     insertMessage: db.prepare(`
-      INSERT INTO messages (public_id, conversation_id, sender_user_id, content, created_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO messages (public_id, conversation_id, sender_user_id, content, created_at, kind, media)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `),
     listMatchesForUser: db.prepare(`
       SELECT
@@ -666,7 +672,7 @@ export function createDatabase(databaseFile, options = {}) {
       ORDER BY conversations.created_at DESC
     `),
     listMessagesForConversation: db.prepare(`
-      SELECT messages.public_id, messages.content, messages.created_at, messages.sender_user_id, messages.read_at
+      SELECT messages.public_id, messages.content, messages.created_at, messages.sender_user_id, messages.read_at, messages.kind, messages.media
       FROM messages
       JOIN conversations ON conversations.id = messages.conversation_id
       JOIN matches ON matches.id = conversations.match_id
@@ -1239,7 +1245,7 @@ export function createDatabase(databaseFile, options = {}) {
       for (const [senderId, receiverId] of [[userId, targetUserId], [targetUserId, userId]]) {
         const like = statements.getLike.get(senderId, receiverId);
         if (like?.note) {
-          statements.insertMessage.run(createPublicId('message'), conversationRow.id, senderId, like.note, createdAt);
+          statements.insertMessage.run(createPublicId('message'), conversationRow.id, senderId, like.note, createdAt, 'text', '');
         }
       }
 
@@ -1249,6 +1255,8 @@ export function createDatabase(databaseFile, options = {}) {
         targetUserId,
         `Bonjour ${currentProfile.name || 'et bienvenue'} ! Ce premier message confirme votre match Lifys.`,
         createdAt,
+        'text',
+        '',
       );
     }
 
@@ -1332,6 +1340,8 @@ export function createDatabase(databaseFile, options = {}) {
         text: message.content,
         createdAt: message.created_at,
         readAt: message.read_at,
+        kind: message.kind,
+        voice: message.kind === 'voice' ? message.public_id : undefined,
       })),
     })).map((conversation) => ({
       ...conversation,
@@ -1355,7 +1365,12 @@ export function createDatabase(databaseFile, options = {}) {
     return Boolean(db.prepare('SELECT 1 FROM messages WHERE conversation_id = ? AND sender_user_id != ? LIMIT 1').get(conversation.id, userId));
   }
 
-  function addMessage(userId, conversationPublicId, text) {
+  function getVoiceMedia(userId, messagePublicId) {
+    const row = db.prepare("SELECT m.media FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN matches mt ON mt.id = c.match_id WHERE m.public_id = ? AND m.kind = 'voice' AND (mt.user_one_id = ? OR mt.user_two_id = ?)").get(messagePublicId, userId, userId);
+    return row?.media ?? null;
+  }
+
+  function addMessage(userId, conversationPublicId, text, { kind = 'text', media = '' } = {}) {
     const conversation = statements.findConversationContext.get(conversationPublicId);
     if (!conversation || (conversation.user_one_id !== userId && conversation.user_two_id !== userId)) {
       return null;
@@ -1369,7 +1384,7 @@ export function createDatabase(databaseFile, options = {}) {
     if (isExpired(match?.expires_at)) {
       return null;
     }
-    statements.insertMessage.run(createPublicId('message'), conversation.id, userId, `${text}`.trim(), now());
+    statements.insertMessage.run(createPublicId('message'), conversation.id, userId, `${text}`.trim(), now(), kind, media);
     db.prepare('UPDATE matches SET expires_at = NULL WHERE id = (SELECT match_id FROM conversations WHERE id = ?)').run(conversation.id);
     return listConversationsForUser(userId).find((item) => item.id === conversationPublicId) ?? null;
   }
@@ -1832,6 +1847,7 @@ export function createDatabase(databaseFile, options = {}) {
     db,
     listDateShares,
     getDailyPick,
+    getVoiceMedia,
     createDateShare,
     checkInDateShare,
     deleteDateShare,

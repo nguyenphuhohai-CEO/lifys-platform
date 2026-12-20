@@ -1471,3 +1471,6 @@ textarea:focus-visible {
 .bubble-report{display:block;opacity:.6;font-size:.7rem;margin-top:.2rem}
 .date-share{padding:.4rem 1rem;font-size:.85rem}.date-share-body form{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}.date-share ul{list-style:none;padding:0}.date-share li{margin:.4rem 0}.date-actions{display:block}.date-status.alert{color:#c0392b;font-weight:600}
 .daily-pick{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;margin-bottom:1rem;border:1px solid var(--line,#ddd);border-radius:12px;flex-wrap:wrap}.daily-pick div:nth-child(2){display:flex;flex-direction:column;flex:1}.daily-actions{display:flex;gap:.4rem}.prompt-react{display:block;margin-top:.3rem}.hook-quote{font-size:.8rem;opacity:.75;margin:0 0 .3rem}
+.voice-rec.recording { background: #e0245e; color: #fff; animation: pulse 1s infinite; }
+.bubble audio { max-width: 220px; height: 36px; }
+@keyframes pulse { 50% { opacity: .6; } }

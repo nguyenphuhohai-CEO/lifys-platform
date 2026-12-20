@@ -5,6 +5,7 @@ import NetworkTree from './components/NetworkTree';
 import Lobby from './components/Lobby';
 import { EventsPanel, FeedPanel, FriendSuggestions, FriendsOfFriendsPanel, LikesPanel, ReportInline, SelectionPanel, TonightPanel } from './components/Community';
 import DateShare from './components/DateShare';
+import { VoiceBubble, VoiceRecorder } from './components/Voice';
 import DailyPick from './components/DailyPick';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
@@ -1316,7 +1317,9 @@ function App({ site, dedicated = false }) {
                   <div className="chat-body" aria-live="polite">
                     {selectedConversationData.messages.map((message, index, list) => (
                       <div key={message.id} className={message.sender === 'me' ? 'bubble me' : 'bubble them'}>
-                        {JITSI_LINK.test(message.text) ? (
+                        {message.kind === 'voice' ? (
+                          <VoiceBubble token={token} messageId={message.id} t={t} />
+                        ) : JITSI_LINK.test(message.text) ? (
                           <a href={message.text} target="_blank" rel="noopener noreferrer">📹 {t('Rejoindre l’appel vidéo')}</a>
                         ) : message.text}
                         {message.sender === 'them' ? (
@@ -1339,6 +1342,7 @@ function App({ site, dedicated = false }) {
 
                   <div className="composer">
                     <button type="button" className="secondary-button" title={t('Lancer un appel vidéo')} aria-label={t('Lancer un appel vidéo')} disabled={messageSending} onClick={() => handleSendMessage(createVideoRoomLink())}>📹</button>
+                    <VoiceRecorder token={token} conversationId={selectedConversationData.id} t={t} disabled={messageSending} onError={handleApiError} onSent={(updated) => setConversations((current) => current.map((conversation) => (conversation.id === updated.id ? updated : conversation)))} />
                     {site === 'professionnel' ? (
                       <span className="meeting-picker">
                         <input type="datetime-local" aria-label={t('Date du rendez-vous')} value={meetingAt} onChange={(event) => setMeetingAt(event.target.value)} />

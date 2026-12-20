@@ -23,7 +23,7 @@ import { isValidUnsubscribeToken } from './reminders.js';
 import { createOAuth, OAUTH_COOKIE, readCookie } from './oauth.js';
 import { createRateLimiter } from './rate-limit.js';
 import { createPush } from './push.js';
-import { createSelfieStore, createUploadStore, detectImageType, MAX_UPLOAD_BYTES, ownUploadPattern, UPLOAD_MIME_TYPES } from './uploads.js';
+import { createSelfieStore, createUploadStore, createVoiceStore, detectAudioType, detectImageType, MAX_UPLOAD_BYTES, MAX_VOICE_BYTES, ownUploadPattern, UPLOAD_MIME_TYPES, VOICE_CONTENT_TYPES, VOICE_MIME_TYPES } from './uploads.js';
 
 export const TERMS_VERSION = '2026-10-18';
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -61,6 +61,7 @@ export function createApp(config) {
   const push = createPush(config);
   const uploads = createUploadStore(config.uploadDir);
   const selfies = createSelfieStore(`${config.uploadDir.replace(/[\\/]+$/, '')}-selfies`);
+  const voices = createVoiceStore(`${config.uploadDir.replace(/[\\/]+$/, '')}-voice`);
   const app = express();
 
   app.disable('x-powered-by');
@@ -878,6 +879,40 @@ export function createApp(config) {
     res.json({ conversations: database.listConversationsForUser(req.auth.userId) });
   });
 
+  app.post(
+    '/api/conversations/:conversationId/voice',
+    requireAuth,
+    requireVerified,
+    express.raw({ type: VOICE_MIME_TYPES, limit: MAX_VOICE_BYTES }),
+    (req, res, next) => {
+      try {
+        if (!Buffer.isBuffer(req.body) || !detectAudioType(req.body)) {
+          throw createHttpError(415, 'Envoyez un enregistrement audio WebM, Ogg, MP4 ou MP3.');
+        }
+        const name = voices.save(req.auth.userId, req.body);
+        const conversation = database.addMessage(req.auth.userId, req.params.conversationId, '🎤', { kind: 'voice', media: name });
+        if (!conversation) {
+          fs.rmSync(voices.pathFor(name), { force: true });
+          throw createHttpError(404, 'Conversation introuvable ou fermée.');
+        }
+        const recipientId = database.getConversationRecipientId(req.params.conversationId, req.auth.userId);
+        if (recipientId) push.notify(database, recipientId, { title: 'Lifys', body: '🎤', url: '/' });
+        res.status(201).json({ conversation });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  app.get('/api/voice/:messageId', requireAuth, (req, res) => {
+    const media = database.getVoiceMedia(req.auth.userId, req.params.messageId);
+    const file = media ? voices.pathFor(media) : null;
+    if (!file || !fs.existsSync(file)) {
+      return res.status(404).json({ error: 'Message vocal introuvable.' });
+    }
+    return res.set('Cache-Control', 'private, max-age=3600').type(VOICE_CONTENT_TYPES[path.extname(file).slice(1)]).sendFile(file);
+  });
+
   app.post('/api/conversations/:conversationId/messages', requireAuth, requireVerified, (req, res, next) => {
     try {
       const text = `${req.body.text ?? ''}`.trim();
@@ -1042,7 +1077,7 @@ export function createApp(config) {
 
       const userIds = database.listAccountUserIds(req.auth.userId);
       database.deleteAccount(req.auth.userId);
-      userIds.forEach((userId) => { uploads.removeAllForUser(userId); selfies.remove(userId); });
+      userIds.forEach((userId) => { uploads.removeAllForUser(userId); selfies.remove(userId); voices.removeAllForUser(userId); });
       res.status(204).end();
     } catch (error) {
       next(error);

@@ -91,6 +91,19 @@ export const api = {
     });
     return parseResponse(response);
   },
+  async sendVoice(token, conversationId, blob) {
+    const response = await fetch(`${API_BASE_URL}/api/conversations/${conversationId}/voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type, Authorization: 'Bearer ' + token },
+      body: blob,
+    });
+    return parseResponse(response);
+  },
+  async fetchVoice(token, messageId) {
+    const response = await fetch(`${API_BASE_URL}/api/voice/${messageId}`, { headers: { Authorization: 'Bearer ' + token } });
+    if (!response.ok) throw new ApiError('Message vocal introuvable.', response.status);
+    return URL.createObjectURL(await response.blob());
+  },
   async uploadSelfie(token, file) {
     const response = await fetch(`${API_BASE_URL}/api/profile/selfie`, {
       method: 'POST',

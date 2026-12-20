@@ -868,5 +868,10 @@ export const ROWS = [
   ['Message privé', 'Private message', 'Mensaje privado', 'Tin nhắn riêng'],
   ['Réagir à cette réponse', 'React to this answer', 'Reaccionar a esta respuesta', 'Phản hồi câu trả lời này'],
   ['Le jour J', 'Today’s pick', 'La elección del día', 'Gợi ý hôm nay'],
+  ['Impossible d’envoyer le message vocal.', 'Could not send the voice message.', 'No se pudo enviar el mensaje de voz.', 'Không thể gửi tin nhắn thoại.'],
+  ['Micro indisponible. Autorisez l’accès au micro.', 'Microphone unavailable. Allow microphone access.', 'Micrófono no disponible. Permite el acceso al micrófono.', 'Micro không khả dụng. Hãy cho phép truy cập micro.'],
+  ['Arrêter et envoyer', 'Stop and send', 'Detener y enviar', 'Dừng và gửi'],
+  ['Message vocal', 'Voice message', 'Mensaje de voz', 'Tin nhắn thoại'],
+  ['Message vocal indisponible', 'Voice message unavailable', 'Mensaje de voz no disponible', 'Tin nhắn thoại không khả dụng'],
 ];
 

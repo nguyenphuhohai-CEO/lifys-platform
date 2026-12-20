@@ -1184,4 +1184,27 @@ test('le jour J est stable sur la journée et une accroche contenant un lien est
   } finally {
     await server.close();
   }
+});test('message vocal : audio valide, privé aux deux participants', async () => {
+  const server = await startTestServer();
+  try {
+    const a = await registerUser(server.baseUrl, 'vo-a@example.com', { mode: 'amical' });
+    const b = await registerUser(server.baseUrl, 'vo-b@example.com', { mode: 'amical' });
+    const c = await registerUser(server.baseUrl, 'vo-c@example.com', { mode: 'amical' });
+    const db = server.database.db;
+    const ida = server.database.getUserByEmail('vo-a@example.com', 'amical').id;
+    const idb = server.database.getUserByEmail('vo-b@example.com', 'amical').id;
+    const stamp = new Date().toISOString();
+    const matchId = db.prepare('INSERT INTO matches (public_id, pair_key, user_one_id, user_two_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)').run('vm1', `${ida}:${idb}`, ida, idb, 'test', stamp).lastInsertRowid;
+    db.prepare('INSERT INTO conversations (public_id, match_id, created_at) VALUES (?, ?, ?)').run('vc1', matchId, stamp);
+    const send = (body, who = a) => fetch(`${server.baseUrl}/api/conversations/vc1/voice`, { method: 'POST', headers: { ...who.auth, 'Content-Type': 'audio/webm' }, body });
+    assert.equal((await send(Buffer.from('ceci nest pas un audio du tout'))).status, 415);
+    assert.equal((await send(Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(64, 1)]), c)).status, 404);
+    const ok = await send(Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(64, 1)]));
+    assert.equal(ok.status, 201);
+    const msg = (await ok.json()).conversation.messages.find((m) => m.kind === 'voice');
+    assert.equal((await fetch(`${server.baseUrl}/api/voice/${msg.id}`, { headers: b.auth })).status, 200);
+    assert.equal((await fetch(`${server.baseUrl}/api/voice/${msg.id}`, { headers: c.auth })).status, 404);
+  } finally {
+    await server.close();
+  }
 });

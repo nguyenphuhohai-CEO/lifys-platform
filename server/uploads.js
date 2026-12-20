@@ -47,6 +47,43 @@ export function createUploadStore(directory) {
   };
 }
 
+// Messages vocaux : stockés hors du dossier public, servis uniquement aux deux participants.
+export const MAX_VOICE_BYTES = 1.5 * 1024 * 1024;
+export const VOICE_MIME_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg'];
+
+export function detectAudioType(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 16) return null;
+  if (buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return 'webm';
+  if (buffer.subarray(0, 4).toString('latin1') === 'OggS') return 'ogg';
+  if (buffer.subarray(4, 8).toString('latin1') === 'ftyp') return 'm4a';
+  if (buffer.subarray(0, 3).toString('latin1') === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)) return 'mp3';
+  return null;
+}
+
+export const VOICE_CONTENT_TYPES = { webm: 'audio/webm', ogg: 'audio/ogg', m4a: 'audio/mp4', mp3: 'audio/mpeg' };
+
+export function createVoiceStore(directory) {
+  fs.mkdirSync(directory, { recursive: true });
+  return {
+    save(userId, buffer) {
+      const type = detectAudioType(buffer);
+      if (!type) return null;
+      const name = `${Number(userId)}-${crypto.randomBytes(16).toString('hex')}.${type}`;
+      fs.writeFileSync(path.join(directory, name), buffer);
+      return name;
+    },
+    pathFor(name) {
+      return /^\d+-[a-f0-9]{32}\.(webm|ogg|m4a|mp3)$/.test(name) ? path.join(directory, name) : null;
+    },
+    removeAllForUser(userId) {
+      const prefix = `${Number(userId)}-`;
+      for (const name of fs.readdirSync(directory)) {
+        if (name.startsWith(prefix)) fs.rmSync(path.join(directory, name), { force: true });
+      }
+    },
+  };
+}
+
 // Les selfies de vérification ne sont jamais servis publiquement : seuls les administrateurs y accèdent.
 export function createSelfieStore(directory) {
   fs.mkdirSync(directory, { recursive: true });
