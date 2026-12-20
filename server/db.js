@@ -1,3 +1,4 @@
+import { COMPAT_QUESTIONS } from './compat-questions.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -457,7 +458,7 @@ export function createDatabase(databaseFile, options = {}) {
   }
   db.exec('UPDATE users SET email_verified_at = created_at WHERE is_demo = 1 AND email_verified_at IS NULL');
   const lateUserColumns = new Set(db.prepare('PRAGMA table_info(users)').all().map((column) => column.name));
-  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT'], ['streak', 'INTEGER NOT NULL DEFAULT 0'], ['streak_day', 'TEXT'], ['last_active_at', 'TEXT'], ['notify_prefs', 'TEXT']]) {
+  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT'], ['streak', 'INTEGER NOT NULL DEFAULT 0'], ['streak_day', 'TEXT'], ['last_active_at', 'TEXT'], ['notify_prefs', 'TEXT'], ['compat_answers', 'TEXT']]) {
     if (!lateUserColumns.has(column)) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
   }
   db.exec(`CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -1400,6 +1401,7 @@ export function createDatabase(databaseFile, options = {}) {
         readAt: message.read_at,
         kind: message.kind,
         voice: message.kind === 'voice' ? message.public_id : undefined,
+        image: message.kind === 'image' ? message.public_id : undefined,
         replyTo: message.reply_to ? { id: message.reply_to, text: message.reply_text ?? '' } : null,
         reaction: message.my_reaction ?? null,
         theirReaction: message.their_reaction ?? null,
@@ -1429,6 +1431,42 @@ export function createDatabase(databaseFile, options = {}) {
     let prefs = {};
     try { prefs = JSON.parse(db.prepare('SELECT notify_prefs FROM users WHERE id = ?').get(userId)?.notify_prefs || '{}'); } catch { prefs = {}; }
     return { messages: prefs.messages !== false, likes: prefs.likes !== false, visits: prefs.visits !== false };
+  }
+
+  function getCompatAnswers(userId) {
+    try {
+      const parsed = JSON.parse(db.prepare('SELECT compat_answers FROM users WHERE id = ?').get(userId)?.compat_answers || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch { return {}; }
+  }
+
+  function setCompatAnswers(userId, input) {
+    const next = {};
+    for (const id of COMPAT_QUESTIONS) {
+      const entry = input?.[id];
+      if (entry && (entry.a === 'yes' || entry.a === 'no')) next[id] = { a: entry.a, deal: entry.deal === true };
+    }
+    db.prepare('UPDATE users SET compat_answers = ? WHERE id = ?').run(JSON.stringify(next), userId);
+    return next;
+  }
+
+  // Pourcentage d'accord sur les questions communes ; un désaccord sur un critère éliminatoire force 0 %.
+  function getCompatibility(userId, profilePublicId) {
+    const row = db.prepare('SELECT user_id FROM profiles WHERE public_id = ?').get(profilePublicId);
+    if (!row || row.user_id === userId) return null;
+    const mine = getCompatAnswers(userId);
+    const theirs = getCompatAnswers(row.user_id);
+    let common = 0;
+    let agree = 0;
+    let dealbreaker = false;
+    for (const id of COMPAT_QUESTIONS) {
+      if (!mine[id] || !theirs[id]) continue;
+      common += 1;
+      if (mine[id].a === theirs[id].a) agree += 1;
+      else if (mine[id].deal || theirs[id].deal) dealbreaker = true;
+    }
+    if (!common) return { percent: null, common: 0, dealbreaker: false };
+    return { percent: dealbreaker ? 0 : Math.round((agree / common) * 100), common, dealbreaker };
   }
 
   function setNotifyPrefs(userId, input) {
@@ -1483,7 +1521,7 @@ export function createDatabase(databaseFile, options = {}) {
   }
 
   function getVoiceMedia(userId, messagePublicId) {
-    const row = db.prepare("SELECT m.media FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN matches mt ON mt.id = c.match_id WHERE m.public_id = ? AND m.kind = 'voice' AND (mt.user_one_id = ? OR mt.user_two_id = ?)").get(messagePublicId, userId, userId);
+    const row = db.prepare("SELECT m.media FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN matches mt ON mt.id = c.match_id WHERE m.public_id = ? AND m.kind IN ('voice', 'image') AND (mt.user_one_id = ? OR mt.user_two_id = ?)").get(messagePublicId, userId, userId);
     return row?.media ?? null;
   }
 
@@ -2038,6 +2076,9 @@ export function createDatabase(databaseFile, options = {}) {
     rewindPass,
     setReaction,
     getNotifyPrefs,
+    getCompatAnswers,
+    setCompatAnswers,
+    getCompatibility,
     setNotifyPrefs,
     recordProfileView,
     listProfileVisitors,

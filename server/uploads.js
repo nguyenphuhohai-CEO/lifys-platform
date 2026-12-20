@@ -60,7 +60,7 @@ export function detectAudioType(buffer) {
   return null;
 }
 
-export const VOICE_CONTENT_TYPES = { webm: 'audio/webm', ogg: 'audio/ogg', m4a: 'audio/mp4', mp3: 'audio/mpeg' };
+export const VOICE_CONTENT_TYPES = { webm: 'audio/webm', ogg: 'audio/ogg', m4a: 'audio/mp4', mp3: 'audio/mpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 export function createVoiceStore(directory) {
   fs.mkdirSync(directory, { recursive: true });
@@ -72,8 +72,15 @@ export function createVoiceStore(directory) {
       fs.writeFileSync(path.join(directory, name), buffer);
       return name;
     },
+    saveImage(userId, buffer) {
+      const type = detectImageType(buffer);
+      if (!type) return null;
+      const name = `${Number(userId)}-${crypto.randomBytes(16).toString('hex')}.${type}`;
+      fs.writeFileSync(path.join(directory, name), buffer);
+      return name;
+    },
     pathFor(name) {
-      return /^\d+-[a-f0-9]{32}\.(webm|ogg|m4a|mp3)$/.test(name) ? path.join(directory, name) : null;
+      return /^\d+-[a-f0-9]{32}\.(webm|ogg|m4a|mp3|jpg|png|webp)$/.test(name) ? path.join(directory, name) : null;
     },
     removeAllForUser(userId) {
       const prefix = `${Number(userId)}-`;

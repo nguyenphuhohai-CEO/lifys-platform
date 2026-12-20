@@ -1336,3 +1336,44 @@ test('reply-to, typing indicator and notification prefs', async () => {
     await server.close();
   }
 });
+
+test('chat photos and compatibility questions with dealbreakers', async () => {
+  const server = await startTestServer({ SEED_DEMO_DATA: 'false' });
+  try {
+    const a = await registerUser(server.baseUrl, 'ca@example.com', { mode: 'professionnel' });
+    const b = await registerUser(server.baseUrl, 'cb@example.com', { mode: 'professionnel' });
+    const complete = (auth, name) => request(server.baseUrl, '/api/profile', {
+      method: 'PUT', headers: auth,
+      body: JSON.stringify({ name, age: 30, city: 'Paris', bio: 'Profil complet pour tester la compatibilite.', interests: ['design'], mode: 'professionnel', avatar: '' }),
+    });
+    const pa = await complete(a.auth, 'Ava');
+    const pb = await complete(b.auth, 'Noah');
+    const post = (auth, path, body) => request(server.baseUrl, path, { method: 'POST', headers: auth, body: body ? JSON.stringify(body) : undefined });
+    await post(b.auth, '/api/interactions/like', { profileId: pa.body.profile.id });
+    await post(a.auth, '/api/interactions/like', { profileId: pb.body.profile.id });
+    const conv = (await request(server.baseUrl, '/api/conversations', { headers: a.auth })).body.conversations[0];
+
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+    const bad = await fetch(server.baseUrl + `/api/conversations/${conv.id}/photo`, { method: 'POST', headers: { ...a.auth, 'Content-Type': 'image/png' }, body: Buffer.from('not an image at all') });
+    assert.equal(bad.status, 415);
+    const ok = await fetch(server.baseUrl + `/api/conversations/${conv.id}/photo`, { method: 'POST', headers: { ...a.auth, 'Content-Type': 'image/png' }, body: png });
+    assert.equal(ok.status, 201);
+    const photo = (await ok.json()).conversation.messages.find((m) => m.image);
+    const served = await fetch(server.baseUrl + `/api/voice/${photo.id}`, { headers: a.auth });
+    assert.equal(served.status, 200, await served.clone().text());
+    assert.equal(served.headers.get('content-type'), 'image/png');
+    const c = await registerUser(server.baseUrl, 'cc@example.com', { mode: 'professionnel' });
+    assert.equal((await fetch(server.baseUrl + `/api/voice/${photo.id}`, { headers: c.auth })).status, 404);
+
+    const put = (auth, answers) => request(server.baseUrl, '/api/compat/questions', { method: 'PUT', headers: auth, body: JSON.stringify({ answers }) });
+    await put(a.auth, { kids: { a: 'yes' }, pets: { a: 'yes' }, bogus: { a: 'yes' } });
+    await put(b.auth, { kids: { a: 'yes' }, pets: { a: 'no' } });
+    const half = await request(server.baseUrl, `/api/compat/${pb.body.profile.id}`, { headers: a.auth });
+    assert.deepEqual([half.body.percent, half.body.common, half.body.dealbreaker], [50, 2, false]);
+    await put(a.auth, { kids: { a: 'yes' }, pets: { a: 'yes', deal: true } });
+    const zero = await request(server.baseUrl, `/api/compat/${pb.body.profile.id}`, { headers: a.auth });
+    assert.deepEqual([zero.body.percent, zero.body.dealbreaker], [0, true]);
+  } finally {
+    await server.close();
+  }
+});

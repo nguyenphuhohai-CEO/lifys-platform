@@ -23,6 +23,7 @@ import { isValidUnsubscribeToken } from './reminders.js';
 import { createOAuth, OAUTH_COOKIE, readCookie } from './oauth.js';
 import { createRateLimiter } from './rate-limit.js';
 import { createPush } from './push.js';
+import { COMPAT_QUESTIONS } from './compat-questions.js';
 import { createSelfieStore, createUploadStore, createVoiceStore, detectAudioType, detectImageType, MAX_UPLOAD_BYTES, MAX_VOICE_BYTES, ownUploadPattern, UPLOAD_MIME_TYPES, VOICE_CONTENT_TYPES, VOICE_MIME_TYPES } from './uploads.js';
 
 export const TERMS_VERSION = '2026-10-18';
@@ -807,6 +808,22 @@ export function createApp(config) {
     res.json({ prefs: database.setNotifyPrefs(req.auth.userId, req.body) });
   });
 
+  app.get('/api/compat/questions', requireAuth, (req, res) => {
+    res.json({ questions: COMPAT_QUESTIONS, answers: database.getCompatAnswers(req.auth.userId) });
+  });
+  app.put('/api/compat/questions', requireAuth, (req, res) => {
+    res.json({ answers: database.setCompatAnswers(req.auth.userId, req.body?.answers) });
+  });
+  app.get('/api/compat/:profileId', requireAuth, (req, res, next) => {
+    try {
+      const result = database.getCompatibility(req.auth.userId, req.params.profileId);
+      if (!result) throw createHttpError(404, 'Membre introuvable.');
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const typingState = new Map();
   app.post('/api/conversations/:conversationId/typing', requireAuth, requireVerified, (req, res) => {
     typingState.set(`${req.params.conversationId}:${req.auth.userId}`, Date.now());
@@ -947,6 +964,29 @@ export function createApp(config) {
         }
         const recipientId = database.getConversationRecipientId(req.params.conversationId, req.auth.userId);
         if (recipientId) push.notify(database, recipientId, { title: 'Lifys', body: '🎤', url: '/' });
+        res.status(201).json({ conversation });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  app.post(
+    '/api/conversations/:conversationId/photo',
+    requireAuth,
+    requireVerified,
+    express.raw({ type: UPLOAD_MIME_TYPES, limit: MAX_UPLOAD_BYTES }),
+    (req, res, next) => {
+      try {
+        const name = Buffer.isBuffer(req.body) ? voices.saveImage(req.auth.userId, req.body) : null;
+        if (!name) throw createHttpError(415, 'Envoyez une image JPEG, PNG ou WebP.');
+        const conversation = database.addMessage(req.auth.userId, req.params.conversationId, '📷', { kind: 'image', media: name });
+        if (!conversation) {
+          fs.rmSync(voices.pathFor(name), { force: true });
+          throw createHttpError(404, 'Conversation introuvable ou fermée.');
+        }
+        const recipientId = database.getConversationRecipientId(req.params.conversationId, req.auth.userId);
+        if (recipientId) push.notify(database, recipientId, { title: 'Lifys', body: '📷', url: '/' });
         res.status(201).json({ conversation });
       } catch (error) {
         next(error);

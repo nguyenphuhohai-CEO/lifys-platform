@@ -99,6 +99,14 @@ export const api = {
     });
     return parseResponse(response);
   },
+  async sendPhoto(token, conversationId, blob) {
+    const response = await fetch(`${API_BASE_URL}/api/conversations/${conversationId}/photo`, {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type, Authorization: 'Bearer ' + token },
+      body: blob,
+    });
+    return parseResponse(response);
+  },
   async fetchVoice(token, messageId) {
     const response = await fetch(`${API_BASE_URL}/api/voice/${messageId}`, { headers: { Authorization: 'Bearer ' + token } });
     if (!response.ok) throw new ApiError('Message vocal introuvable.', response.status);
@@ -192,6 +200,15 @@ export const api = {
   },
   getTyping(token, conversationId) {
     return apiRequest(`/api/conversations/${conversationId}/typing`, { token });
+  },
+  getCompatQuestions(token) {
+    return apiRequest('/api/compat/questions', { token });
+  },
+  setCompatAnswers(token, answers) {
+    return apiRequest('/api/compat/questions', { method: 'PUT', token, body: { answers } });
+  },
+  getCompatibility(token, profileId) {
+    return apiRequest(`/api/compat/${profileId}`, { token });
   },
   getNotifyPrefs(token) {
     return apiRequest('/api/notifications/prefs', { token });

@@ -12,6 +12,10 @@ import ReactionBar from './components/ReactionBar';
 import VisitorsPanel from './components/VisitorsPanel';
 import Preferences from './components/Preferences';
 import SafetyTips from './components/SafetyTips';
+import OfflineBanner from './components/OfflineBanner';
+import SavedFilters from './components/SavedFilters';
+import { CompatBadge, CompatQuestions } from './components/Compat';
+import { PhotoBubble, PhotoButton } from './components/ChatPhoto';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
@@ -979,6 +983,7 @@ function App({ site, dedicated = false }) {
       {dedicated ? null : <SiteRail token={token} site={site} refreshKey={`${view}:${matches.length}:${conversations.length}:${profile?.age ?? ''}${profile?.city ?? ''}`} onSwitch={handleSiteChange} />}
 
       <main className="page-shell" id="main-content" tabIndex={-1}>
+        <OfflineBanner t={t} />
         <section className="local-notice" aria-label={t('Information')}>
           <strong>{t('Version bêta')}</strong>
           <span>{t('Lifys ne vérifie pas l’identité de ses membres : restez prudent et signalez tout comportement abusif.')}</span>
@@ -1128,6 +1133,19 @@ function App({ site, dedicated = false }) {
                 ) : null}
               </div>
 
+              <SavedFilters
+                site={site}
+                t={t}
+                current={{ searchQuery, cityQuery, ageRange, detailQuery, maxKm, tonightOnly }}
+                onApply={(f) => {
+                  setSearchQuery(f.searchQuery ?? '');
+                  setCityQuery(f.cityQuery ?? '');
+                  setAgeRange(f.ageRange ?? { min: '', max: '' });
+                  setDetailQuery(f.detailQuery ?? '');
+                  setMaxKm(f.maxKm ?? '');
+                  setTonightOnly(Boolean(f.tonightOnly));
+                }}
+              />
               <div className="filter-grid">
                 <label>
                   <span>{t('Recherche texte')}</span>
@@ -1359,7 +1377,7 @@ function App({ site, dedicated = false }) {
                   <div className="chat-header">
                     <Avatar className="conversation-avatar" src={selectedConversationData.avatar} alt={selectedConversationData.name} fallback={selectedConversationData.name} />
                     <div>
-                      <strong>{selectedConversationData.name}</strong>
+                      <strong>{selectedConversationData.name}</strong> <CompatBadge token={token} profileId={selectedConversationData.profileId} t={t} />
                       <small>{t(getModeById(selectedConversationData.mode).label)}</small>
                     </div>
                   </div>
@@ -1370,7 +1388,7 @@ function App({ site, dedicated = false }) {
                   <div className="chat-body" aria-live="polite">
                     {selectedConversationData.messages.map((message, index, list) => (
                       <div key={message.id} className={message.sender === 'me' ? 'bubble me' : 'bubble them'}>
-                        {message.kind === 'voice' ? (
+                        {message.kind === 'image' ? <PhotoBubble token={token} messageId={message.id} t={t} /> : message.kind === 'voice' ? (
                           <VoiceBubble token={token} messageId={message.id} t={t} />
                         ) : JITSI_LINK.test(message.text) ? (
                           <a href={message.text} target="_blank" rel="noopener noreferrer">📹 {t('Rejoindre l’appel vidéo')}</a>
@@ -1402,6 +1420,7 @@ function App({ site, dedicated = false }) {
                   <div className="composer">
                     <button type="button" className="secondary-button" title={t('Lancer un appel vidéo')} aria-label={t('Lancer un appel vidéo')} disabled={messageSending} onClick={() => handleSendMessage(createVideoRoomLink())}>📹</button>
                     <VoiceRecorder token={token} conversationId={selectedConversationData.id} t={t} disabled={messageSending} onError={handleApiError} onSent={(updated) => setConversations((current) => current.map((conversation) => (conversation.id === updated.id ? updated : conversation)))} />
+                    <PhotoButton token={token} conversationId={selectedConversationData.id} t={t} disabled={messageSending} onError={handleApiError} onSent={(updated) => setConversations((current) => current.map((conversation) => (conversation.id === updated.id ? updated : conversation)))} />
                     {site === 'professionnel' ? (
                       <span className="meeting-picker">
                         <input type="datetime-local" aria-label={t('Date du rendez-vous')} value={meetingAt} onChange={(event) => setMeetingAt(event.target.value)} />
@@ -1531,6 +1550,7 @@ function App({ site, dedicated = false }) {
                 <p className="eyebrow">{t('Aperçu')}</p>
                 <Completeness draft={profileDraft} photos={profile.photos} t={t} />
                 <Preferences token={token} t={t} onError={handleApiError} />
+                <CompatQuestions token={token} t={t} onError={handleApiError} />
                 <VisitorsPanel token={token} t={t} isPremium={isPremium} onUpgrade={() => setView('pricing')} />
                 <Avatar className="profile-preview-avatar" src={profileDraft.avatar} alt={profileDraft.name || t('Votre profil')} fallback={profileDraft.name || 'Lifys'} />
                 <PhotoStrip photos={profile.photos} />
