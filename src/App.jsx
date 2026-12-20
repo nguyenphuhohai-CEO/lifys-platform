@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import Avatar from './components/Avatar';
 import NetworkTree from './components/NetworkTree';
 import Lobby from './components/Lobby';
-import { EventsPanel, FeedPanel, FriendSuggestions, FriendsOfFriendsPanel, LikesPanel, SelectionPanel, TonightPanel } from './components/Community';
+import { EventsPanel, FeedPanel, FriendSuggestions, FriendsOfFriendsPanel, LikesPanel, ReportInline, SelectionPanel, TonightPanel } from './components/Community';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
@@ -1312,6 +1312,9 @@ function App({ site, dedicated = false }) {
                         {JITSI_LINK.test(message.text) ? (
                           <a href={message.text} target="_blank" rel="noopener noreferrer">📹 {t('Rejoindre l’appel vidéo')}</a>
                         ) : message.text}
+                        {message.sender === 'them' ? (
+                          <small className="bubble-report"><ReportInline token={token} target={{ messageId: message.id }} t={t} onError={handleApiError} showToast={showToast} /></small>
+                        ) : null}
                         {message.sender === 'me' && index === list.map((item) => item.sender).lastIndexOf('me') ? (
                           <small className="read-receipt">{message.readAt ? t('Vu') : t('Envoyé')}</small>
                         ) : null}

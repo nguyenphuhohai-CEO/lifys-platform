@@ -4,7 +4,7 @@ import { useI18n } from '../i18n';
 import AdminSelfies from './AdminSelfies';
 import AdminStats from './AdminStats';
 
-const KIND_LABEL = { profile: 'Profil', post: 'Publication', event: 'Sortie', lobby: 'Salon' };
+const KIND_LABEL = { profile: 'Profil', post: 'Publication', event: 'Sortie', lobby: 'Salon', message: 'Message privé' };
 
 // File d'attente de modération, réservée aux adresses listées dans ADMIN_EMAILS.
 export default function AdminPanel({ token, onError }) {

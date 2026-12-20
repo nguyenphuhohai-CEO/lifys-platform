@@ -1115,3 +1115,33 @@ test('arbre : dépliage des amis d’amis, limité au réseau', async () => {
     await server.close();
   }
 });
+
+test('filtre de contenu : salon, messages privés et signalement de message', async () => {
+  const server = await startTestServer({ ADMIN_EMAILS: 'flt-admin@example.com' });
+  try {
+    const a = await registerUser(server.baseUrl, 'flt-a@example.com', { mode: 'amical' });
+    const b = await registerUser(server.baseUrl, 'flt-b@example.com', { mode: 'amical' });
+    const post = (path, who, body) => request(server.baseUrl, path, { method: 'POST', headers: who.auth, body: JSON.stringify(body) });
+    assert.equal((await post('/api/lobby', a, { body: 'va sur http://arnaque.com' })).status, 400);
+    assert.equal((await post('/api/lobby', a, { body: 'appelle 06 12 34 56 78' })).status, 400);
+    assert.equal((await post('/api/lobby', a, { body: 'tu es un connard' })).status, 201);
+    assert.ok((await request(server.baseUrl, '/api/lobby', { headers: b.auth })).body.messages.every((m) => !/connard/.test(m.body ?? m.text ?? '')));
+
+    const db = server.database.db;
+    const ida = server.database.getUserByEmail('flt-a@example.com', 'amical').id;
+    const idb = server.database.getUserByEmail('flt-b@example.com', 'amical').id;
+    const stamp = new Date().toISOString();
+    const matchId = db.prepare('INSERT INTO matches (public_id, pair_key, user_one_id, user_two_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)').run('fm1', `${ida}:${idb}`, ida, idb, 'test', stamp).lastInsertRowid;
+    db.prepare('INSERT INTO conversations (public_id, match_id, created_at) VALUES (?, ?, ?)').run('fc1', matchId, stamp);
+    assert.equal((await post('/api/conversations/fc1/messages', a, { text: 'mon insta www.insta.com/x' })).status, 400);
+    assert.equal((await post('/api/conversations/fc1/messages', a, { text: 'salut' })).status, 201);
+    assert.equal((await post('/api/conversations/fc1/messages', b, { text: 'mon numéro 06 12 34 56 78' })).status, 201);
+
+    const conv = (await request(server.baseUrl, '/api/conversations', { headers: a.auth })).body.conversations[0];
+    const theirs = conv.messages.find((m) => m.sender === 'them');
+    assert.equal((await post('/api/reports', a, { messageId: conv.messages.find((m) => m.sender === 'me').id, reason: 'spam' })).status, 404);
+    assert.equal((await post('/api/reports', a, { messageId: theirs.id, reason: 'spam' })).status, 201);
+  } finally {
+    await server.close();
+  }
+});

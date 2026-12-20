@@ -15,6 +15,7 @@ import {
   verifyToken,
 } from './auth.js';
 import { createDatabase, sanitizeProfileInput } from './db.js';
+import { checkMessage, maskInsults } from './content-filter.js';
 import { applyStripeEvent, createCheckoutSession, createPortalSession, getPlans, verifyStripeSignature } from './billing.js';
 import { buildVerificationEmail } from './email-templates.js';
 import { createMailer } from './mailer.js';
@@ -357,7 +358,15 @@ export function createApp(config) {
   });
 
   app.post('/api/lobby', requireAuth, requireVerified, lobbyLimiter, (req, res) => {
-    const result = database.postLobby(req.auth.userId, req.body);
+    let payload = req.body;
+    if (payload?.kind !== 'nudge') {
+      const checked = checkMessage(`${payload?.body ?? ''}`, { strict: true });
+      if (!checked.ok) {
+        return res.status(400).json({ message: checked.reason });
+      }
+      payload = { ...payload, body: checked.text };
+    }
+    const result = database.postLobby(req.auth.userId, payload);
     if (result.error) {
       return res.status(400).json({ message: result.error });
     }
@@ -809,7 +818,7 @@ export function createApp(config) {
     res.json({ posts: database.listPosts(req.auth.userId) });
   }));
   app.post('/api/posts', requireAuth, requireVerified, community((req, res) => {
-    res.status(201).json({ post: database.createPost(req.auth.userId, req.body) });
+    res.status(201).json({ post: database.createPost(req.auth.userId, { ...req.body, content: maskInsults(`${req.body?.content ?? ''}`) }) });
   }));
   app.delete('/api/posts/:postId', requireAuth, community((req, res) => {
     if (!database.deletePost(req.auth.userId, req.params.postId)) throw Object.assign(new Error('Publication introuvable.'), { status: 404 });
@@ -844,7 +853,12 @@ export function createApp(config) {
         throw createHttpError(400, 'Le message est vide.');
       }
 
-      const conversation = database.addMessage(req.auth.userId, req.params.conversationId, text);
+      const checked = checkMessage(text, { allowContact: database.otherHasSpoken(req.params.conversationId, req.auth.userId) });
+      if (!checked.ok) {
+        throw createHttpError(400, checked.reason);
+      }
+
+      const conversation = database.addMessage(req.auth.userId, req.params.conversationId, checked.text);
       if (!conversation) {
         throw createHttpError(404, 'Conversation introuvable.');
       }
@@ -877,8 +891,8 @@ export function createApp(config) {
   app.post('/api/reports', requireAuth, (req, res, next) => {
     try {
       const reason = `${req.body.reason ?? ''}`;
-      const kind = req.body.postId ? 'post' : req.body.eventId ? 'event' : req.body.lobbyId ? 'lobby' : 'profile';
-      const ref = req.body.postId ?? req.body.eventId ?? req.body.lobbyId ?? req.body.profileId;
+      const kind = req.body.postId ? 'post' : req.body.eventId ? 'event' : req.body.lobbyId ? 'lobby' : req.body.messageId ? 'message' : 'profile';
+      const ref = req.body.postId ?? req.body.eventId ?? req.body.lobbyId ?? req.body.messageId ?? req.body.profileId;
       if (!ref || !REPORT_REASONS.has(reason)) {
         throw createHttpError(400, 'Cible et motif valides requis.');
       }

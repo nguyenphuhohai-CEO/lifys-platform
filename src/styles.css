@@ -1468,3 +1468,4 @@ textarea:focus-visible {
 .msn-mic{border:1px solid #c9b6ff;background:#f1ecff;border-radius:8px;padding:0 .7rem;cursor:pointer;font-size:1.1rem}
 .msn-mic-on{background:#ffd9e8;border-color:#e0559a;animation:msn-pulse 1s infinite}
 @keyframes msn-pulse{50%{opacity:.6}}
+.bubble-report{display:block;opacity:.6;font-size:.7rem;margin-top:.2rem}

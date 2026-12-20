@@ -1302,6 +1302,12 @@ export function createDatabase(databaseFile, options = {}) {
     return listConversationsForUser(userId).find((item) => item.id === conversationPublicId) ?? null;
   }
 
+  function otherHasSpoken(conversationPublicId, userId) {
+    const conversation = statements.findConversationContext.get(conversationPublicId);
+    if (!conversation) return false;
+    return Boolean(db.prepare('SELECT 1 FROM messages WHERE conversation_id = ? AND sender_user_id != ? LIMIT 1').get(conversation.id, userId));
+  }
+
   function addMessage(userId, conversationPublicId, text) {
     const conversation = statements.findConversationContext.get(conversationPublicId);
     if (!conversation || (conversation.user_one_id !== userId && conversation.user_two_id !== userId)) {
@@ -1388,7 +1394,9 @@ export function createDatabase(databaseFile, options = {}) {
   function reportContent(userId, kind, ref, { reason, details }) {
     const row = kind === 'post'
       ? db.prepare('SELECT user_id AS owner, content AS excerpt FROM posts WHERE public_id = ?').get(ref)
-      : kind === 'lobby'
+      : kind === 'message'
+        ? db.prepare('SELECT m.sender_user_id AS owner, m.content AS excerpt FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN matches mt ON mt.id = c.match_id WHERE m.public_id = ? AND (mt.user_one_id = ? OR mt.user_two_id = ?)').get(ref, userId, userId)
+        : kind === 'lobby'
         ? db.prepare("SELECT user_id AS owner, CASE WHEN kind = 'nudge' THEN '(wizz)' ELSE body END AS excerpt FROM lobby_messages WHERE id = ?").get(Number(ref) || 0)
         : db.prepare('SELECT host_user_id AS owner, title AS excerpt FROM events WHERE public_id = ?').get(ref);
     if (!row || row.owner === userId) {
@@ -1470,6 +1478,8 @@ export function createDatabase(databaseFile, options = {}) {
     if (action === 'remove' && report.content_kind !== 'profile') {
       if (report.content_kind === 'post') {
         db.prepare('DELETE FROM posts WHERE public_id = ?').run(report.content_ref);
+      } else if (report.content_kind === 'message') {
+        db.prepare('DELETE FROM messages WHERE public_id = ?').run(report.content_ref);
       } else if (report.content_kind === 'lobby') {
         db.prepare('DELETE FROM lobby_messages WHERE id = ?').run(Number(report.content_ref) || 0);
       } else {
@@ -1798,6 +1808,7 @@ export function createDatabase(databaseFile, options = {}) {
     listConversationsForUser,
     markConversationRead,
     addMessage,
+    otherHasSpoken,
     resetUserData,
   };
 }
