@@ -45,6 +45,7 @@ export function getConfig(overrides = {}) {
       url: overrides.PHOTO_MODERATION_URL ?? process.env.PHOTO_MODERATION_URL ?? '',
       key: overrides.PHOTO_MODERATION_KEY ?? process.env.PHOTO_MODERATION_KEY ?? '',
     },
+    errorWebhookUrl: overrides.ERROR_WEBHOOK_URL ?? process.env.ERROR_WEBHOOK_URL ?? '',
     smtpUrl,
     mailFrom: overrides.MAIL_FROM ?? process.env.MAIL_FROM ?? 'Lifys <no-reply@lifys.local>',
     billing: {

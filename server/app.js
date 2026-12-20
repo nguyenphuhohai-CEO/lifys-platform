@@ -1254,7 +1254,15 @@ export function createApp(config) {
     });
   }
 
-  app.use((error, _req, res, _next) => {
+  app.use((error, req, res, _next) => {
+    if (!(error.status < 500) && config.errorWebhookUrl) {
+      fetch(config.errorWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `Lifys 500 ${req.method} ${req.path}: ${error.message}`, stack: `${error.stack ?? ''}`.slice(0, 2000) }),
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => {});
+    }
     res.status(error.status || 500).json({
       error: error.message || 'Une erreur inattendue est survenue.',
       ...(error.code ? { code: error.code } : {}),

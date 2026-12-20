@@ -1399,3 +1399,11 @@ test('external photo moderation rejects flagged images and fails open', async ()
     stub.closeAllConnections?.();
   }
 });
+
+test('scam and money-request messages are refused even after a reply', async () => {
+  const { checkMessage } = await import('./content-filter.js');
+  for (const text of ['Envoie-moi de l’argent par Western Union', 'Invest in bitcoin, guaranteed returns', 'send me money please']) {
+    assert.equal(checkMessage(text, { allowContact: true }).ok, false, text);
+  }
+  assert.equal(checkMessage('Un café demain ?', { allowContact: true }).ok, true);
+});

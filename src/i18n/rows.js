@@ -1026,5 +1026,6 @@ export const ROWS = [
   ['Sauvegarder ces filtres', 'Save these filters', 'Guardar estos filtros', 'Lưu các bộ lọc này'],
   ['Vous êtes hors ligne : les données affichées peuvent être anciennes.', 'You are offline: the data shown may be out of date.', 'Estás sin conexión: los datos mostrados pueden estar desactualizados.', 'Bạn đang ngoại tuyến: dữ liệu hiển thị có thể đã cũ.'],
   ['Cette photo a été refusée par le contrôle de contenu.', 'This photo was rejected by the content check.', 'Esta foto fue rechazada por el control de contenido.', 'Ảnh này bị từ chối bởi bộ kiểm duyệt nội dung.'],
+  ['Les demandes d’argent et les offres d’investissement sont interdites : signalez ce type de message.', 'Money requests and investment offers are forbidden: please report this kind of message.', 'Las peticiones de dinero y las ofertas de inversión están prohibidas: denuncia este tipo de mensaje.', 'Cấm yêu cầu tiền và chào mời đầu tư: hãy báo cáo tin nhắn kiểu này.'],
 ];
 
