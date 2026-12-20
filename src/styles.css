@@ -1493,3 +1493,11 @@ a:focus-visible, [role='button']:focus-visible, audio:focus-visible { outline: 3
 .modal-card .eyebrow { color: #cdbfff; }
 .site-tab.active { background: color-mix(in srgb, var(--primary) 62%, #000); border-color: color-mix(in srgb, var(--primary) 62%, #000); }
 .site-tab-body small { opacity: 1; }
+
+.icebreaker.personal{border-style:solid;font-weight:600}
+.trust-badges{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:6px 0;padding:0}
+.trust-badges li{font-size:.75rem;padding:2px 8px;border-radius:999px;background:#e6f4ea;color:#14532d}
+.event-chat{padding:8px 16px 16px}
+.event-chat-list{list-style:none;margin:0 0 8px;padding:0;max-height:180px;overflow:auto;font-size:.9rem}
+.event-chat form,.promo-form{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.promo-form{margin:12px 0}

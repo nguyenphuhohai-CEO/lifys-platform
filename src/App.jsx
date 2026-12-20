@@ -19,7 +19,8 @@ import { PhotoBubble, PhotoButton } from './components/ChatPhoto';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
-import { DATE_IDEAS, ICEBREAKERS } from './data/icebreakers';
+import Icebreakers from './components/Icebreakers';
+import TrustBadges from './components/TrustBadges';
 import { OAUTH_BASE_URL } from './lib/api';
 import ProfileTrust from './components/ProfileTrust';
 
@@ -1240,6 +1241,7 @@ function App({ site, dedicated = false }) {
                           {person.compatibility.reasons.length ? <small> — {person.compatibility.reasons.map((reason) => t(reason)).join(', ')}</small> : null}
                         </p>
                       ) : null}
+                      <TrustBadges trust={person.trust} t={t} />
                       <DetailChips person={person} t={t} onReact={(details) => { setHookFor(person.id); setHookQuote(`💬 « ${t(details.promptQ)} » — ${`${details.promptA}`.slice(0, 80)}`); }} />
                       <p>{person.bio || t('Profil en cours de complétion.')}</p>
                       <div className="interest-row">
@@ -1407,12 +1409,7 @@ function App({ site, dedicated = false }) {
                   </div>
 
                   {!draftMessage && selectedConversationData.messages.length <= 3 ? (
-                    <div className="icebreakers" aria-label={t('Idées pour démarrer')}>
-                      {(ICEBREAKERS[site] ?? []).map((text) => (
-                        <button key={text} type="button" className="icebreaker" onClick={() => setDraftMessage(t(text))}>{t(text)}</button>
-                      ))}
-                      <button type="button" className="icebreaker" onClick={() => { const ideas = DATE_IDEAS[site] ?? []; if (ideas.length) setDraftMessage(t(ideas[Math.floor(Math.random() * ideas.length)])); }}>💡 {t('Idée de rendez-vous')}</button>
-                    </div>
+                    <Icebreakers token={token} profileId={selectedConversationData.profileId} site={site} t={t} onPick={setDraftMessage} />
                   ) : null}
 
                   {otherTyping ? <small className="typing-indicator">{t('{name} est en train d’écrire…', { name: selectedConversationData.name })}</small> : null}

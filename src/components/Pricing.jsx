@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
+import { getVariant, track } from '../lib/ab';
 import { loadAdsScript, useConsent } from '../lib/consent';
 
 function NetworkAd({ ads }) {
@@ -91,6 +92,8 @@ export function PromoCode({ token }) {
 
 export default function PricingPanel({ plans, checkoutAvailable, isPremium, busy, onCheckout, onManage }) {
   const { t, lang } = useI18n();
+  const variant = getVariant('pricing_cta');
+  useEffect(() => { track('pricing_view', variant); }, [variant]);
   const features = {
     free: ['Toutes les catégories de rencontre', 'Matchs et messagerie illimités', 'Publicités affichées'],
     premium: ['Toutes les catégories de rencontre', 'Matchs et messagerie illimités', 'Aucune publicité', 'Résiliable à tout moment'],
@@ -114,8 +117,8 @@ export default function PricingPanel({ plans, checkoutAvailable, isPremium, busy
             {current ? <span className="tag">{t('Votre offre actuelle')}</span> : null}
             {plan.id === 'premium' && !isPremium ? (
               <>
-                <button type="button" className="primary-button" disabled={busy || !checkoutAvailable} onClick={onCheckout}>
-                  {busy ? t('Redirection…') : t('Passer à Premium')}
+                <button type="button" className="primary-button" disabled={busy || !checkoutAvailable} onClick={() => { track('checkout_click', variant); onCheckout(); }}>
+                  {busy ? t('Redirection…') : variant === 'b' ? t('Essayer Premium sans pub') : t('Passer à Premium')}
                 </button>
                 {!checkoutAvailable ? <small>{t('Le paiement n’est pas encore disponible.')}</small> : null}
               </>

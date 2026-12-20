@@ -268,6 +268,12 @@ export const api = {
   pushUnsubscribe(token, endpoint) {
     return apiRequest('/api/push/unsubscribe', { method: 'POST', token, body: { endpoint } });
   },
+  getIcebreakers(token, profileId) {
+    return apiRequest(`/api/icebreakers/${profileId}`, { token });
+  },
+  sendAnalytics(body) {
+    return apiRequest('/api/analytics/event', { method: 'POST', body });
+  },
   getEventMessages(token, id) {
     return apiRequest(`/api/events/${id}/messages`, { token });
   },
