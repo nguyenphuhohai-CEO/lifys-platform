@@ -1462,3 +1462,26 @@ test('risk score flags scam bios and trust badges are exposed', async () => {
   assert.equal(risky.length, 1);
   assert.ok(risky[0].reasons.some((reason) => reason.includes('argent')));
 });
+test('discovery exposes trust badges and admin insights are admin-only', async () => {
+  const server = await startTestServer({ ADMIN_EMAILS: 'admin@example.com', SEED_DEMO_DATA: 'false' });
+
+  try {
+    const admin = await registerUser(server.baseUrl, 'admin@example.com', { mode: 'amoureux' });
+    const user = await registerUser(server.baseUrl, 'user@example.com', { mode: 'amoureux' });
+    const discovery = await request(server.baseUrl, '/api/discovery?mode=amoureux', { headers: admin.auth });
+    assert.equal(discovery.status, 200);
+    const other = discovery.body.profiles.find((p) => p.trust);
+    assert.ok(other);
+    assert.ok(Array.isArray(other.trust.badges));
+    assert.ok(other.trust.badges.includes('email'));
+
+    assert.equal((await request(server.baseUrl, '/api/admin/risk', { headers: user.auth })).status, 403);
+    assert.equal((await request(server.baseUrl, '/api/admin/analytics', { headers: user.auth })).status, 403);
+    await request(server.baseUrl, '/api/analytics/event', { method: 'POST', body: JSON.stringify({ name: 'pricing_view', variant: 'b' }) });
+    const metrics = await request(server.baseUrl, '/api/admin/analytics', { headers: admin.auth });
+    assert.equal(metrics.status, 200);
+    assert.equal(metrics.body.events[0].variant, 'b');
+  } finally {
+    await server.close();
+  }
+});
