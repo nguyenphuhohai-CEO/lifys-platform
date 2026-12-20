@@ -790,6 +790,25 @@ export function createApp(config) {
     res.json(result);
   });
 
+  app.post('/api/messages/:messageId/reaction', requireAuth, requireVerified, (req, res, next) => {
+    try {
+      const conversation = database.setReaction(req.auth.userId, req.params.messageId, `${req.body.emoji ?? ''}`);
+      if (!conversation) throw createHttpError(404, 'Message introuvable ou réaction invalide.');
+      res.json({ conversation });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/profiles/:profileId/view', requireAuth, requireVerified, (req, res) => {
+    database.recordProfileView(req.auth.userId, req.params.profileId);
+    res.status(204).end();
+  });
+
+  app.get('/api/visitors', requireAuth, requireVerified, (req, res) => {
+    res.json(database.listProfileVisitors(req.auth.userId));
+  });
+
   const community = (handler) => (req, res, next) => {
     try {
       handler(req, res);

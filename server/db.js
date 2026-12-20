@@ -284,6 +284,20 @@ export function createDatabase(databaseFile, options = {}) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS message_reactions (
+      message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      emoji TEXT NOT NULL,
+      PRIMARY KEY (message_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS profile_views (
+      viewer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      target_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      viewed_at TEXT NOT NULL,
+      PRIMARY KEY (viewer_user_id, target_user_id)
+    );
+
     CREATE TABLE IF NOT EXISTS email_verifications (
       token_hash TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -672,7 +686,9 @@ export function createDatabase(databaseFile, options = {}) {
       ORDER BY conversations.created_at DESC
     `),
     listMessagesForConversation: db.prepare(`
-      SELECT messages.public_id, messages.content, messages.created_at, messages.sender_user_id, messages.read_at, messages.kind, messages.media
+      SELECT messages.public_id, messages.content, messages.created_at, messages.sender_user_id, messages.read_at, messages.kind, messages.media,
+        (SELECT emoji FROM message_reactions WHERE message_id = messages.id AND user_id = @user_id) AS my_reaction,
+        (SELECT emoji FROM message_reactions WHERE message_id = messages.id AND user_id != @user_id LIMIT 1) AS their_reaction
       FROM messages
       JOIN conversations ON conversations.id = messages.conversation_id
       JOIN matches ON matches.id = conversations.match_id
@@ -1380,11 +1396,55 @@ export function createDatabase(databaseFile, options = {}) {
         readAt: message.read_at,
         kind: message.kind,
         voice: message.kind === 'voice' ? message.public_id : undefined,
+        reaction: message.my_reaction ?? null,
+        theirReaction: message.their_reaction ?? null,
       })),
     })).map((conversation) => ({
       ...conversation,
       unread: conversation.messages.filter((message) => message.sender === 'them' && !message.readAt).length,
     }));
+  }
+
+  const REACTIONS = ['❤️', '😂', '👍', '😮', '😢', '🔥'];
+
+  // Réaction emoji à un message (une par personne) ; emoji vide = retirer.
+  function setReaction(userId, messagePublicId, emoji) {
+    const message = db.prepare('SELECT m.id, c.public_id AS conversation_public_id FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN matches mt ON mt.id = c.match_id WHERE m.public_id = ? AND (mt.user_one_id = ? OR mt.user_two_id = ?)').get(messagePublicId, userId, userId);
+    if (!message) return null;
+    if (!emoji) {
+      db.prepare('DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?').run(message.id, userId);
+    } else {
+      if (!REACTIONS.includes(emoji)) return null;
+      db.prepare('INSERT INTO message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?) ON CONFLICT(message_id, user_id) DO UPDATE SET emoji = excluded.emoji').run(message.id, userId, emoji);
+    }
+    return listConversationsForUser(userId).find((item) => item.id === message.conversation_public_id) ?? null;
+  }
+
+  function isIncognito(userId) {
+    const profile = getProfileByUserId(userId);
+    return profile?.plan === 'premium' && Boolean(profile.details?.incognito);
+  }
+
+  // Enregistre une visite de profil (sauf mode incognito Premium ou profil caché/bloqué).
+  function recordProfileView(viewerId, profilePublicId) {
+    const target = getProfileByPublicId(profilePublicId);
+    if (!target || target.userId === viewerId || isBlocked(viewerId, target.userId)) return false;
+    if (isIncognito(viewerId)) return false;
+    db.prepare('INSERT INTO profile_views (viewer_user_id, target_user_id, viewed_at) VALUES (?, ?, ?) ON CONFLICT(viewer_user_id, target_user_id) DO UPDATE SET viewed_at = excluded.viewed_at').run(viewerId, target.userId, now());
+    return true;
+  }
+
+  function listProfileVisitors(userId) {
+    const me = getProfileByUserId(userId);
+    const rows = db.prepare('SELECT viewer_user_id FROM profile_views WHERE target_user_id = ? ORDER BY viewed_at DESC LIMIT 50').all(userId)
+      .filter((row) => !isBlocked(userId, row.viewer_user_id));
+    const profiles = rows
+      .map((row) => statements.findProfileByUserId.get(row.viewer_user_id))
+      .filter((row) => row && row.status === 'active')
+      .map(serializePublicProfile);
+    return me?.plan === 'premium'
+      ? { count: profiles.length, profiles, locked: false }
+      : { count: profiles.length, profiles: [], locked: true };
   }
 
   function markConversationRead(userId, conversationPublicId) {
@@ -1953,6 +2013,9 @@ export function createDatabase(databaseFile, options = {}) {
     likeProfile,
     passProfile,
     rewindPass,
+    setReaction,
+    recordProfileView,
+    listProfileVisitors,
     listMatchesForUser,
     listConversationsForUser,
     markConversationRead,

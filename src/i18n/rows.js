@@ -948,5 +948,12 @@ export const ROWS = [
   ['Choisir au moins 3 centres d’intérêt', 'Pick at least 3 interests', 'Elegir al menos 3 intereses', 'Chọn ít nhất 3 sở thích'],
   ['Ajouter 2 photos à la galerie', 'Add 2 photos to the gallery', 'Añadir 2 fotos a la galería', 'Thêm 2 ảnh vào thư viện'],
   ['Renseigner au moins 3 champs de votre site', 'Fill in at least 3 fields for your site', 'Completar al menos 3 campos de tu sitio', 'Điền ít nhất 3 trường của trang bạn'],
+  ['Mode incognito (Premium) : ne pas laisser de trace dans « Qui a vu mon profil »', 'Incognito mode (Premium): leave no trace in “Who viewed my profile”', 'Modo incógnito (Premium): no dejar rastro en «Quién ha visto mi perfil»', 'Chế độ ẩn danh (Premium): không để lại dấu vết trong « Ai đã xem hồ sơ »'],
+  ['Impossible d’ajouter la réaction.', 'Unable to add the reaction.', 'No se pudo añadir la reacción.', 'Không thể thêm biểu cảm.'],
+  ['Réactions', 'Reactions', 'Reacciones', 'Biểu cảm'],
+  ['Réagir', 'React', 'Reaccionar', 'Thả biểu cảm'],
+  ['Qui a vu mon profil', 'Who viewed my profile', 'Quién ha visto mi perfil', 'Ai đã xem hồ sơ của tôi'],
+  ['Aucune visite pour le moment.', 'No visits yet.', 'Aún no hay visitas.', 'Chưa có lượt xem nào.'],
+  ['{count} personne(s) ont consulté votre profil.', '{count} person(s) viewed your profile.', '{count} persona(s) han visto tu perfil.', '{count} người đã xem hồ sơ của bạn.'],
 ];
 

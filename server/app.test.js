@@ -1256,3 +1256,49 @@ test('rewind: Premium only, restores the last pass; activity can be hidden', asy
     await server.close();
   }
 });
+test('message reactions and profile visitors with incognito', async () => {
+  const server = await startTestServer({ SEED_DEMO_DATA: 'false' });
+  try {
+    const a = await registerUser(server.baseUrl, 'va@example.com', { mode: 'professionnel' });
+    const b = await registerUser(server.baseUrl, 'vb@example.com', { mode: 'professionnel' });
+    const complete = (auth, name) => request(server.baseUrl, '/api/profile', {
+      method: 'PUT',
+      headers: auth,
+      body: JSON.stringify({ name, age: 30, city: 'Paris', bio: 'Profil complet pour tester les réactions.', interests: ['design'], mode: 'professionnel', avatar: '' }),
+    });
+    const pa = await complete(a.auth, 'Ava');
+    const pb = await complete(b.auth, 'Noah');
+    const post = (auth, path, body) => request(server.baseUrl, path, { method: 'POST', headers: auth, body: body ? JSON.stringify(body) : undefined });
+    await post(b.auth, '/api/interactions/like', { profileId: pa.body.profile.id });
+    await post(a.auth, '/api/interactions/like', { profileId: pb.body.profile.id });
+    const conv = (await request(server.baseUrl, '/api/conversations', { headers: a.auth })).body.conversations[0];
+    await post(a.auth, `/api/conversations/${conv.id}/messages`, { text: 'Salut' });
+    const msg = (await request(server.baseUrl, '/api/conversations', { headers: b.auth })).body.conversations[0].messages[0];
+
+    const bad = await post(b.auth, `/api/messages/${msg.id}/reaction`, { emoji: '💀' });
+    assert.equal(bad.status, 404);
+    const react = await post(b.auth, `/api/messages/${msg.id}/reaction`, { emoji: '🔥' });
+    assert.equal(react.body.conversation.messages[0].reaction, '🔥');
+    const asA = await request(server.baseUrl, '/api/conversations', { headers: a.auth });
+    assert.equal(asA.body.conversations[0].messages[0].theirReaction, '🔥');
+    const removed = await post(b.auth, `/api/messages/${msg.id}/reaction`, { emoji: '' });
+    assert.equal(removed.body.conversation.messages[0].reaction, null);
+
+    assert.equal((await post(b.auth, `/api/profiles/${pa.body.profile.id}/view`)).status, 204);
+    const locked = await request(server.baseUrl, '/api/visitors', { headers: a.auth });
+    assert.deepEqual([locked.body.count, locked.body.locked], [1, true]);
+    server.database.db.prepare("UPDATE users SET plan='premium' WHERE email='va@example.com'").run();
+    const open = await request(server.baseUrl, '/api/visitors', { headers: a.auth });
+    assert.equal(open.body.profiles[0].name, 'Noah');
+
+    const c = await registerUser(server.baseUrl, 'vc@example.com', { mode: 'professionnel' });
+    await complete(c.auth, 'Zed');
+    server.database.db.prepare("UPDATE users SET plan='premium' WHERE email='vc@example.com'").run();
+    await request(server.baseUrl, '/api/profile', { method: 'PUT', headers: c.auth, body: JSON.stringify({ name: 'Zed', age: 30, city: 'Paris', bio: 'Profil complet pour tester les réactions.', interests: ['design'], mode: 'professionnel', avatar: '', details: { incognito: true } }) });
+    await post(c.auth, `/api/profiles/${pa.body.profile.id}/view`);
+    const still = await request(server.baseUrl, '/api/visitors', { headers: a.auth });
+    assert.equal(still.body.count, 1);
+  } finally {
+    await server.close();
+  }
+});

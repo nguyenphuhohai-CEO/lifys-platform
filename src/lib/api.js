@@ -287,6 +287,15 @@ export const api = {
   getFriendsOfFriends(token) {
     return apiRequest('/api/friends-of-friends', { token });
   },
+  reactToMessage(token, messageId, emoji) {
+    return apiRequest(`/api/messages/${messageId}/reaction`, { method: 'POST', token, body: JSON.stringify({ emoji }) });
+  },
+  viewProfile(token, profileId) {
+    return apiRequest(`/api/profiles/${profileId}/view`, { method: 'POST', token });
+  },
+  getVisitors(token) {
+    return apiRequest('/api/visitors', { token });
+  },
   getLikesReceived(token) {
     return apiRequest('/api/likes/received', { token });
   },

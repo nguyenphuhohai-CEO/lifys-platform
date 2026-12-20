@@ -8,6 +8,8 @@ import DateShare from './components/DateShare';
 import { VoiceBubble, VoiceRecorder } from './components/Voice';
 import DailyPick from './components/DailyPick';
 import Completeness from './components/Completeness';
+import ReactionBar from './components/ReactionBar';
+import VisitorsPanel from './components/VisitorsPanel';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
@@ -620,6 +622,17 @@ function App({ site, dedicated = false }) {
     }
   };
 
+  const handleReact = async (messageId, emoji) => {
+    try {
+      const response = await api.reactToMessage(token, messageId, emoji);
+      setConversations((current) => current.map((conversation) => (
+        conversation.id === response.conversation.id ? response.conversation : conversation
+      )));
+    } catch (error) {
+      handleApiError(error, t('Impossible d’ajouter la réaction.'));
+    }
+  };
+
   const handleRewind = async () => {
     try {
       const result = await api.rewindPass(token);
@@ -1171,7 +1184,7 @@ function App({ site, dedicated = false }) {
               {streak?.count > 1 ? <p className="streak-line" role="status">🔥 {t('{n} jours de suite sur Lifys', { n: streak.count })}{streak.badges.length ? ` · 🏅 ${streak.badges[streak.badges.length - 1]} ${t('jours')}` : ''}</p> : null}
               <DailyPick token={token} t={t} refreshKey={profiles.length} onLike={(id) => handleLike(id)} onPass={handlePass} />
               {deckMode ? (
-                <SwipeDeck profiles={profiles} t={t} canSuperLike={site === 'amoureux'} onLike={(id) => handleLike(id)} onPass={handlePass} onRewind={handleRewind} onSuperLike={(id) => handleLike(id, { superLike: true })} />
+                <SwipeDeck profiles={profiles} t={t} canSuperLike={site === 'amoureux'} onLike={(id) => handleLike(id)} onPass={handlePass} onRewind={handleRewind} onView={(id) => api.viewProfile(token, id).catch(() => {})} onSuperLike={(id) => handleLike(id, { superLike: true })} />
               ) : (
               <div className="discover-grid">
                 {profiles.map((person) => (
@@ -1340,6 +1353,7 @@ function App({ site, dedicated = false }) {
                         ) : JITSI_LINK.test(message.text) ? (
                           <a href={message.text} target="_blank" rel="noopener noreferrer">📹 {t('Rejoindre l’appel vidéo')}</a>
                         ) : message.text}
+                        <ReactionBar message={message} onReact={handleReact} t={t} />
                         {message.sender === 'them' ? (
                           <small className="bubble-report"><ReportInline token={token} target={{ messageId: message.id }} t={t} onError={handleApiError} showToast={showToast} /></small>
                         ) : null}
@@ -1490,6 +1504,7 @@ function App({ site, dedicated = false }) {
               <aside className="profile-preview">
                 <p className="eyebrow">{t('Aperçu')}</p>
                 <Completeness draft={profileDraft} photos={profile.photos} t={t} />
+                <VisitorsPanel token={token} t={t} isPremium={isPremium} onUpgrade={() => setView('pricing')} />
                 <Avatar className="profile-preview-avatar" src={profileDraft.avatar} alt={profileDraft.name || t('Votre profil')} fallback={profileDraft.name || 'Lifys'} />
                 <PhotoStrip photos={profile.photos} />
                 <h3>{profileDraft.name || t('Votre prénom')}</h3>

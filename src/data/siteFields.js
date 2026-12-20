@@ -68,6 +68,7 @@ const COMMON_FIELDS = [
   { id: 'orientation', type: 'select', label: 'Orientation', options: ['Hétérosexuel(le)', 'Gay / lesbienne', 'Bisexuel(le)', 'Pansexuel(le)', 'Asexuel(le)', 'Autre', NO_ANSWER] },
   { id: 'hideAge', type: 'bool', label: 'Masquer mon âge' },
   { id: 'hideDistance', type: 'bool', label: 'Masquer ma distance' },
+  { id: 'incognito', type: 'bool', label: 'Mode incognito (Premium) : ne pas laisser de trace dans « Qui a vu mon profil »' },
   { id: 'hideActivity', type: 'bool', label: 'Masquer mon statut « actif récemment »' },
   { id: 'paused', type: 'bool', label: 'Mettre mon profil en pause (invisible)' },
   { id: 'travelCity', type: 'text', label: 'Ville de voyage (je cherche là-bas)' },

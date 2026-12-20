@@ -7,7 +7,7 @@ import { getModeById } from '../utils/app-utils';
 const THRESHOLD = 110;
 
 // Paquet de cartes : glisser à droite = like, à gauche = passer. Flèches du clavier et boutons disponibles.
-export default function SwipeDeck({ profiles, t, canSuperLike, onLike, onPass, onSuperLike, onRewind }) {
+export default function SwipeDeck({ profiles, t, canSuperLike, onLike, onPass, onSuperLike, onRewind, onView }) {
   const person = profiles[0];
   const [dx, setDx] = useState(0);
   const [leaving, setLeaving] = useState(0);
@@ -24,6 +24,11 @@ export default function SwipeDeck({ profiles, t, canSuperLike, onLike, onPass, o
       else onPass(person.id);
     }, 220);
   };
+
+  const personId = person?.id;
+  useEffect(() => {
+    if (personId && onView) onView(personId);
+  }, [personId]);
 
   useEffect(() => {
     const onKey = (event) => {
