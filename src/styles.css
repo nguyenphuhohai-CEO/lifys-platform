@@ -643,7 +643,7 @@ textarea:focus-visible {
 
 .pass-button {
   background: rgba(209, 72, 95, 0.08);
-  color: var(--danger);
+  color: #a8243a;
 }
 
 .like-button {
@@ -803,7 +803,7 @@ textarea:focus-visible {
   padding: 12px 14px;
   border-radius: var(--radius-md);
   background: rgba(209, 72, 95, 0.08);
-  color: var(--danger);
+  color: #a8243a;
   font-weight: 700;
 }
 
@@ -1106,7 +1106,7 @@ textarea:focus-visible {
 
 .app-shell[data-site='amical'] {
   --primary: #f5a000;
-  --primary-deep: #b46f00;
+  --primary-deep: #8f5700;
   --bg: #fffaf0;
   --secondary: #3a2a00;
   --line: rgba(245, 160, 0, 0.25);
@@ -1242,7 +1242,7 @@ textarea:focus-visible {
 
 .site-card[data-site='amoureux'] { --primary: #e6007e; --primary-deep: #a3005a; }
 .site-card[data-site='professionnel'] { --primary: #0a66c2; --primary-deep: #004182; }
-.site-card[data-site='amical'] { --primary: #f5a000; --primary-deep: #b46f00; }
+.site-card[data-site='amical'] { --primary: #f5a000; --primary-deep: #8f5700; }
 .site-card[data-site='sans-lendemain'] { --primary: #ff4458; --primary-deep: #8f1021; }
 .site-card[data-site='mariage'] { --primary: #b08a3e; --primary-deep: #7a5b1c; }
 .app-shell[data-site] a:not(.site-card) {

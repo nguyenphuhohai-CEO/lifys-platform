@@ -20,6 +20,8 @@ export default defineConfig({
       NODE_ENV: 'development',
       DATABASE_FILE: 'data/e2e.sqlite',
       UPLOAD_DIR: 'data/e2e-uploads',
+      ADMIN_EMAILS: 'e2e-admin@example.com',
+      PROMO_CODES: 'E2EPROMO:7',
     },
   },
 });
