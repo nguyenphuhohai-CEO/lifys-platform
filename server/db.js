@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -440,7 +440,7 @@ export function createDatabase(databaseFile, options = {}) {
   }
   db.exec('UPDATE users SET email_verified_at = created_at WHERE is_demo = 1 AND email_verified_at IS NULL');
   const lateUserColumns = new Set(db.prepare('PRAGMA table_info(users)').all().map((column) => column.name));
-  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT'], ['streak', 'INTEGER NOT NULL DEFAULT 0'], ['streak_day', 'TEXT']]) {
+  for (const [column, definition] of [['selfie_status', "TEXT NOT NULL DEFAULT 'none'"], ['selfie_file', 'TEXT'], ['reminders_off', 'INTEGER NOT NULL DEFAULT 0'], ['last_reminder_at', 'TEXT'], ['referred_by', 'TEXT'], ['streak', 'INTEGER NOT NULL DEFAULT 0'], ['streak_day', 'TEXT'], ['last_active_at', 'TEXT']]) {
     if (!lateUserColumns.has(column)) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
   }
   db.exec(`CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -1044,10 +1044,22 @@ export function createDatabase(databaseFile, options = {}) {
     return getProfileByUserId(userId);
   }
 
+  // « Actif récemment » : seulement une tranche grossière, jamais l'heure exacte.
+  function activityBucket(userId) {
+    const last = db.prepare('SELECT last_active_at FROM users WHERE id = ?').get(userId)?.last_active_at;
+    if (!last) return null;
+    const age = Date.now() - new Date(last).getTime();
+    if (age < 15 * 60 * 1000) return 'now';
+    if (age < 24 * 3600 * 1000) return 'today';
+    if (age < 7 * 24 * 3600 * 1000) return 'week';
+    return null;
+  }
+
   // La photo d'un profil « flouté » reste masquée tant qu'il n'y a pas de match.
   function serializeForViewer(viewerId, row) {
     const profile = serializePublicProfile(row);
     if (profile.details.hideAge) profile.age = null;
+    profile.activity = profile.details.hideActivity ? null : activityBucket(row.user_id);
     if (profile.details.blurPhoto && !statements.findMatchByPairKey.get(pairKey(viewerId, row.user_id))) {
       return { ...profile, avatar: '', photos: [], photoHidden: true };
     }
@@ -1124,6 +1136,7 @@ export function createDatabase(databaseFile, options = {}) {
   function touchStreak(userId) {
     const row = db.prepare('SELECT streak, streak_day FROM users WHERE id = ?').get(userId);
     if (!row) return { count: 0, badges: [] };
+    db.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').run(now(), userId);
     const today = new Date().toISOString().slice(0, 10);
     let count = row.streak ?? 0;
     if (row.streak_day !== today) {
@@ -1330,6 +1343,16 @@ export function createDatabase(databaseFile, options = {}) {
 
     statements.upsertPass.run(userId, targetProfile.userId, now());
     return true;
+  }
+
+  // Rewind (Premium) : annule le dernier « passer » et renvoie le profil.
+  function rewindPass(userId) {
+    if (getProfileByUserId(userId)?.plan !== 'premium') return { limited: true };
+    const last = db.prepare('SELECT target_user_id FROM passes WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').get(userId);
+    if (!last) return { profile: null };
+    db.prepare('DELETE FROM passes WHERE user_id = ? AND target_user_id = ?').run(userId, last.target_user_id);
+    const row = statements.listProfilesExcludingUser.all({ user_id: userId, include_unverified: 1 }).find((item) => item.user_id === last.target_user_id);
+    return { profile: row ? serializeForViewer(userId, row) : null };
   }
 
   function listMatchesForUser(userId) {
@@ -1929,6 +1952,7 @@ export function createDatabase(databaseFile, options = {}) {
     getSelfieOwnerId,
     likeProfile,
     passProfile,
+    rewindPass,
     listMatchesForUser,
     listConversationsForUser,
     markConversationRead,

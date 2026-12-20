@@ -90,6 +90,7 @@ export function DetailChips({ person, t, onReact }) {
         {person.boosted ? <span className="badge">🚀 {t('Boosté')}</span> : null}
         {details.newInTown ? <span className="badge">📍 {t('Nouveau / nouvelle dans la ville')}</span> : null}
         {details.tonight ? <span className="badge badge-tonight">🌙 {t('Ce soir')}</span> : null}
+        {person.activity ? <span className="badge activity-badge">{person.activity === 'now' ? '🟢 ' + t('Actif maintenant') : person.activity === 'today' ? '🟡 ' + t('Actif aujourd’hui') : '⚪ ' + t('Actif cette semaine')}</span> : null}
         {details.gender && details.gender !== 'Préfère ne pas dire' ? <span className="badge">{t(details.gender)}{details.pronouns && details.pronouns !== 'Préfère ne pas dire' ? ` · ${details.pronouns}` : ''}</span> : null}
         {details.consent ? <span className="badge">🤝 {t('Consentement affiché')}</span> : null}
         {socialNetworksFor(person.mode).filter((network) => details[socialKey(network.id)]).map((network) => (

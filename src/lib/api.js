@@ -178,6 +178,9 @@ export const api = {
   passProfile(token, profileId) {
     return apiRequest('/api/interactions/pass', { method: 'POST', token, body: { profileId } });
   },
+  rewindPass(token) {
+    return apiRequest('/api/interactions/rewind', { method: 'POST', token });
+  },
   getMatches(token) {
     return apiRequest('/api/matches', { token });
   },

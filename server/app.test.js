@@ -1234,3 +1234,25 @@ test('le jour J est stable sur la journée et une accroche contenant un lien est
     await server.close();
   }
 });
+test('rewind: Premium only, restores the last pass; activity can be hidden', async () => {
+  const server = await startTestServer({ SEED_DEMO_DATA: 'false' });
+  try {
+    const a = await registerUser(server.baseUrl, 'rw-a@example.com', { mode: 'amical' });
+    const b = await registerUser(server.baseUrl, 'rw-b@example.com', { mode: 'amical' });
+    const bid = server.database.db.prepare("SELECT p.public_id AS id FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.email='rw-b@example.com'").get().id;
+    const pass = await request(server.baseUrl, '/api/interactions/pass', { method: 'POST', headers: a.auth, body: JSON.stringify({ profileId: bid }) });
+    assert.equal(pass.status, 204);
+    const denied = await request(server.baseUrl, '/api/interactions/rewind', { method: 'POST', headers: a.auth });
+    assert.equal(denied.status, 403);
+    server.database.db.prepare("UPDATE users SET plan='premium' WHERE email='rw-a@example.com'").run();
+    server.database.db.prepare("UPDATE users SET last_active_at=? WHERE email='rw-b@example.com'").run(new Date().toISOString());
+    const ok = await request(server.baseUrl, '/api/interactions/rewind', { method: 'POST', headers: a.auth });
+    assert.equal(ok.status, 200);
+    assert.ok(ok.body.profile);
+    const again = await request(server.baseUrl, '/api/interactions/rewind', { method: 'POST', headers: a.auth });
+    assert.equal(again.body.profile, null);
+    assert.equal(ok.body.profile.activity, 'now');
+  } finally {
+    await server.close();
+  }
+});

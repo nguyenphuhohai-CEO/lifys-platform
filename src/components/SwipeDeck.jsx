@@ -7,7 +7,7 @@ import { getModeById } from '../utils/app-utils';
 const THRESHOLD = 110;
 
 // Paquet de cartes : glisser à droite = like, à gauche = passer. Flèches du clavier et boutons disponibles.
-export default function SwipeDeck({ profiles, t, canSuperLike, onLike, onPass, onSuperLike }) {
+export default function SwipeDeck({ profiles, t, canSuperLike, onLike, onPass, onSuperLike, onRewind }) {
   const person = profiles[0];
   const [dx, setDx] = useState(0);
   const [leaving, setLeaving] = useState(0);
@@ -70,6 +70,7 @@ export default function SwipeDeck({ profiles, t, canSuperLike, onLike, onPass, o
         </div>
       </article>
       <div className="swipe-actions">
+        {onRewind ? <button type="button" className="pass-button rewind-button" aria-label={t('Annuler le dernier passer')} onClick={onRewind}>↺</button> : null}
         <button type="button" className="pass-button" aria-label={t('Passer')} onClick={() => decide(-1)}>✕</button>
         {canSuperLike ? <button type="button" className="like-button super-like" aria-label={t('Super like')} onClick={() => decide(1, true)}>⭐</button> : null}
         <button type="button" className="like-button" aria-label={t('Like')} onClick={() => decide(1)}>♥</button>

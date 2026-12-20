@@ -782,6 +782,14 @@ export function createApp(config) {
     }
   });
 
+  app.post('/api/interactions/rewind', requireAuth, requireVerified, (req, res) => {
+    const result = database.rewindPass(req.auth.userId);
+    if (result.limited) {
+      throw createHttpError(403, 'Annuler un « passer » est réservé à Lifys Premium.');
+    }
+    res.json(result);
+  });
+
   const community = (handler) => (req, res, next) => {
     try {
       handler(req, res);

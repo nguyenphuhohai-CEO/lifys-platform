@@ -7,6 +7,7 @@ import { EventsPanel, FeedPanel, FriendSuggestions, FriendsOfFriendsPanel, Likes
 import DateShare from './components/DateShare';
 import { VoiceBubble, VoiceRecorder } from './components/Voice';
 import DailyPick from './components/DailyPick';
+import Completeness from './components/Completeness';
 import { GalleryManager, PhotoStrip } from './components/Gallery';
 import { DetailChips, SiteFieldsForm } from './components/SiteFields';
 import SwipeDeck from './components/SwipeDeck';
@@ -619,6 +620,19 @@ function App({ site, dedicated = false }) {
     }
   };
 
+  const handleRewind = async () => {
+    try {
+      const result = await api.rewindPass(token);
+      if (!result.profile) {
+        showToast({ type: 'info', title: t('Aucun « passer » à annuler.') });
+        return;
+      }
+      await loadDiscovery(token);
+    } catch (error) {
+      handleApiError(error, t('Impossible d’annuler le dernier « passer ».'));
+    }
+  };
+
   const handlePass = async (profileId) => {
     try {
       await api.passProfile(token, profileId);
@@ -1157,7 +1171,7 @@ function App({ site, dedicated = false }) {
               {streak?.count > 1 ? <p className="streak-line" role="status">🔥 {t('{n} jours de suite sur Lifys', { n: streak.count })}{streak.badges.length ? ` · 🏅 ${streak.badges[streak.badges.length - 1]} ${t('jours')}` : ''}</p> : null}
               <DailyPick token={token} t={t} refreshKey={profiles.length} onLike={(id) => handleLike(id)} onPass={handlePass} />
               {deckMode ? (
-                <SwipeDeck profiles={profiles} t={t} canSuperLike={site === 'amoureux'} onLike={(id) => handleLike(id)} onPass={handlePass} onSuperLike={(id) => handleLike(id, { superLike: true })} />
+                <SwipeDeck profiles={profiles} t={t} canSuperLike={site === 'amoureux'} onLike={(id) => handleLike(id)} onPass={handlePass} onRewind={handleRewind} onSuperLike={(id) => handleLike(id, { superLike: true })} />
               ) : (
               <div className="discover-grid">
                 {profiles.map((person) => (
@@ -1475,6 +1489,7 @@ function App({ site, dedicated = false }) {
 
               <aside className="profile-preview">
                 <p className="eyebrow">{t('Aperçu')}</p>
+                <Completeness draft={profileDraft} photos={profile.photos} t={t} />
                 <Avatar className="profile-preview-avatar" src={profileDraft.avatar} alt={profileDraft.name || t('Votre profil')} fallback={profileDraft.name || 'Lifys'} />
                 <PhotoStrip photos={profile.photos} />
                 <h3>{profileDraft.name || t('Votre prénom')}</h3>
