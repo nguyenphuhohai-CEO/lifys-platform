@@ -920,6 +920,56 @@ export function createApp(config) {
     res.status(204).end();
   }));
 
+  const eventChatLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: config.nodeEnv === 'test' ? 1000 : 30,
+    message: 'Trop de messages. Réessayez dans un instant.',
+  });
+  app.get('/api/events/:eventId/messages', requireAuth, requireVerified, community((req, res) => {
+    res.json({ messages: database.listEventMessages(req.auth.userId, req.params.eventId, req.query.after) });
+  }));
+  app.post('/api/events/:eventId/messages', requireAuth, requireVerified, eventChatLimiter, community((req, res) => {
+    const checked = checkMessage(`${req.body?.text ?? ''}`.trim());
+    if (!checked.ok) throw createHttpError(400, checked.reason);
+    res.status(201).json({ messages: database.postEventMessage(req.auth.userId, req.params.eventId, checked.text) });
+  }));
+
+  app.get('/api/icebreakers/:profileId', requireAuth, requireVerified, (req, res, next) => {
+    try {
+      const facts = database.getIcebreakerFacts(req.auth.userId, req.params.profileId);
+      if (!facts) throw createHttpError(404, 'Profil introuvable.');
+      res.json(facts);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/promo/redeem', requireAuth, requireVerified, (req, res, next) => {
+    try {
+      res.json(database.redeemPromo(req.auth.userId, req.body?.code, config.promoCodes));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const analyticsLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: config.nodeEnv === 'test' ? 1000 : 30,
+    message: 'Trop de requêtes.',
+  });
+  app.post('/api/analytics/event', analyticsLimiter, (req, res) => {
+    const name = `${req.body?.name ?? ''}`;
+    if (/^[a-z_]{2,40}$/.test(name)) database.recordAnalytics(name, /^[a-z0-9_]{0,20}$/.test(`${req.body?.variant ?? ''}`) ? req.body.variant : '');
+    res.status(204).end();
+  });
+
+  app.get('/api/admin/risk', requireAuth, requireAdmin, (_req, res) => {
+    res.json({ profiles: database.listRiskyProfiles() });
+  });
+  app.get('/api/admin/analytics', requireAuth, requireAdmin, (_req, res) => {
+    res.json({ events: database.analyticsSummary() });
+  });
+
   app.get('/api/posts', requireAuth, requireVerified, community((req, res) => {
     res.json({ posts: database.listPosts(req.auth.userId) });
   }));

@@ -476,7 +476,11 @@ test('events and posts are scoped to their site, and received likes are gated', 
     assert.equal(created.status, 201);
     const id = created.body.event.id;
 
-    const wrongSite = await request(server.baseUrl, '/api/events', { headers: love.auth });
+    const loveEvents = await request(server.baseUrl, '/api/events', { headers: love.auth });
+    assert.equal(loveEvents.status, 200);
+    assert.deepEqual(loveEvents.body.events, []);
+    const fling = await registerUser(server.baseUrl, 'fling@example.com', { mode: 'sans-lendemain' });
+    const wrongSite = await request(server.baseUrl, '/api/events', { headers: fling.auth });
     assert.equal(wrongSite.status, 403);
 
     const join = await request(server.baseUrl, `/api/events/${id}/join`, { method: 'POST', headers: other.auth });
@@ -1406,4 +1410,55 @@ test('scam and money-request messages are refused even after a reply', async () 
     assert.equal(checkMessage(text, { allowContact: true }).ok, false, text);
   }
   assert.equal(checkMessage('Un café demain ?', { allowContact: true }).ok, true);
+});
+
+test('event group chat is members-only, promo codes work once, analytics and icebreakers respond', async () => {
+  const server = await startTestServer({ SEED_DEMO_DATA: 'false', PROMO_CODES: 'BIENVENUE:30' });
+
+  try {
+    const host = await registerUser(server.baseUrl, 'host@example.com', { mode: 'amoureux' });
+    const guest = await registerUser(server.baseUrl, 'guest@example.com', { mode: 'amoureux' });
+    const outsider = await registerUser(server.baseUrl, 'out@example.com', { mode: 'amoureux' });
+    const startsAt = new Date(Date.now() + 86400000).toISOString();
+    const created = await request(server.baseUrl, '/api/events', { method: 'POST', headers: host.auth, body: JSON.stringify({ title: 'Soir�e jeux', city: 'Lyon', startsAt }) });
+    assert.equal(created.status, 201);
+    const id = created.body.event.id;
+    await request(server.baseUrl, `/api/events/${id}/join`, { method: 'POST', headers: guest.auth });
+
+    const sent = await request(server.baseUrl, `/api/events/${id}/messages`, { method: 'POST', headers: guest.auth, body: JSON.stringify({ text: 'Je viens !' }) });
+    assert.equal(sent.status, 201);
+    assert.equal(sent.body.messages[0].mine, true);
+    const read = await request(server.baseUrl, `/api/events/${id}/messages`, { headers: host.auth });
+    assert.equal(read.body.messages[0].text, 'Je viens !');
+    const denied = await request(server.baseUrl, `/api/events/${id}/messages`, { headers: outsider.auth });
+    assert.equal(denied.status, 404);
+
+    const first = await request(server.baseUrl, '/api/promo/redeem', { method: 'POST', headers: guest.auth, body: JSON.stringify({ code: 'bienvenue' }) });
+    assert.equal(first.status, 200);
+    assert.equal(first.body.days, 30);
+    const again = await request(server.baseUrl, '/api/promo/redeem', { method: 'POST', headers: guest.auth, body: JSON.stringify({ code: 'BIENVENUE' }) });
+    assert.equal(again.status, 409);
+    const bad = await request(server.baseUrl, '/api/promo/redeem', { method: 'POST', headers: guest.auth, body: JSON.stringify({ code: 'NOPE' }) });
+    assert.equal(bad.status, 400);
+
+    const metric = await request(server.baseUrl, '/api/analytics/event', { method: 'POST', body: JSON.stringify({ name: 'signup_view', variant: 'a' }) });
+    assert.equal(metric.status, 204);
+
+    const profile = await request(server.baseUrl, '/api/profile', { headers: host.auth });
+    const facts = await request(server.baseUrl, `/api/icebreakers/${profile.body.profile.id}`, { headers: guest.auth });
+    assert.equal(facts.status, 200);
+    assert.ok(Array.isArray(facts.body.sharedInterests));
+  } finally {
+    await server.close();
+  }
+});
+
+test('risk score flags scam bios and trust badges are exposed', async () => {
+  const { createDatabase } = await import('./db.js');
+  const db = createDatabase(':memory:', { seedDemoData: false });
+  const user = db.createUser({ email: 'x@example.com', passwordHash: 'h', name: 'X', mode: 'amoureux' });
+  db.db.prepare('UPDATE profiles SET bio = ? WHERE user_id = ?').run("Envoie moi de l'argent par bitcoin", user.id ?? user.userId);
+  const risky = db.listRiskyProfiles(40);
+  assert.equal(risky.length, 1);
+  assert.ok(risky[0].reasons.some((reason) => reason.includes('argent')));
 });

@@ -1028,5 +1028,14 @@ export const ROWS = [
   ['Cette photo a été refusée par le contrôle de contenu.', 'This photo was rejected by the content check.', 'Esta foto fue rechazada por el control de contenido.', 'Ảnh này bị từ chối bởi bộ kiểm duyệt nội dung.'],
   ['Les demandes d’argent et les offres d’investissement sont interdites : signalez ce type de message.', 'Money requests and investment offers are forbidden: please report this kind of message.', 'Las peticiones de dinero y las ofertas de inversión están prohibidas: denuncia este tipo de mensaje.', 'Cấm yêu cầu tiền và chào mời đầu tư: hãy báo cáo tin nhắn kiểu này.'],
   ['Photo de profil', 'Profile photo', 'Foto de perfil', '?nh h? so'],
+  ['Soirées et sorties de groupe', 'Parties and group outings', 'Fiestas y salidas en grupo', 'Tiệc và hoạt động nhóm'],
+  ['Organisez ou rejoignez un événement dans votre ville : soirée, activité, afterwork.', 'Organize or join an event in your city: party, activity, after-work drinks.', 'Organiza o únete a un evento en tu ciudad: fiesta, actividad, afterwork.', 'Tổ chức hoặc tham gia sự kiện trong thành phố của bạn: tiệc, hoạt động, afterwork.'],
+  ['Discussion du groupe', 'Group chat', 'Chat del grupo', 'Trò chuyện nhóm'],
+  ['Message au groupe', 'Message to the group', 'Mensaje al grupo', 'Tin nhắn cho nhóm'],
+  ['Code activé : {days} jours de Premium offerts.', 'Code applied: {days} days of Premium offered.', 'Código activado: {days} días de Premium gratis.', 'Đã kích hoạt mã: tặng {days} ngày Premium.'],
+  ['Code promo', 'Promo code', 'Código promocional', 'Mã khuyến mãi'],
+  ['Appliquer', 'Apply', 'Aplicar', 'Áp dụng'],
+  ['Code promo invalide.', 'Invalid promo code.', 'Código promocional no válido.', 'Mã khuyến mãi không hợp lệ.'],
+  ['Ce code a déjà été utilisé.', 'This code has already been used.', 'Este código ya se ha utilizado.', 'Mã này đã được sử dụng.'],
 ];
 

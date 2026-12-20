@@ -74,7 +74,49 @@ function useLoader(load, onError, fallback) {
   return [data, refresh];
 }
 
-export function EventsPanel({ token, t, locale, defaultCity, onError, showToast }) {
+function EventChat({ token, id, t, onError }) {
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setMessages((await api.getEventMessages(token, id)).messages);
+    } catch (error) {
+      onError(error, t('Action impossible.'));
+    }
+  }, [token, id, t, onError]);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 8000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const send = async (event) => {
+    event.preventDefault();
+    try {
+      setMessages((await api.postEventMessage(token, id, text)).messages);
+      setText('');
+    } catch (error) {
+      onError(error, t('Action impossible.'));
+    }
+  };
+
+  return (
+    <div className="event-chat">
+      <ul className="event-chat-list" aria-live="polite">
+        {messages.map((message) => <li key={message.id}><strong>{message.mine ? t('Vous') : message.name}</strong> {message.text}</li>)}
+      </ul>
+      <form onSubmit={send}>
+        <input aria-label={t('Message au groupe')} placeholder={t('Message au groupe')} maxLength="500" value={text} onChange={(event) => setText(event.target.value)} />
+        <button type="submit" className="secondary-button" disabled={!text.trim()}>{t('Envoyer')}</button>
+      </form>
+    </div>
+  );
+}
+
+export function EventsPanel({ token, t, locale, defaultCity, onError, showToast, site = 'amical' }) {
+  const [chatOpen, setChatOpen] = useState(null);
   const load = useCallback(() => api.getEvents(token), [token]);
   const [data, refresh] = useLoader(load, onError, t('Impossible de charger les sorties.'));
   const [form, setForm] = useState({ title: '', place: '', city: defaultCity ?? '', startsAt: '', capacity: 6, description: '' });
@@ -101,7 +143,7 @@ export function EventsPanel({ token, t, locale, defaultCity, onError, showToast 
 
   return (
     <section className="content-panel">
-      <Header eyebrow={t('Sorties')} title={t('Sorties entre amis')} description={t('Organisez ou rejoignez une sortie de groupe près de chez vous : café, randonnée, jeux de société…')} />
+      <Header eyebrow={t('Sorties')} title={site === 'amical' ? t('Sorties entre amis') : t('Soirées et sorties de groupe')} description={site === 'amical' ? t('Organisez ou rejoignez une sortie de groupe près de chez vous : café, randonnée, jeux de société…') : t('Organisez ou rejoignez un événement dans votre ville : soirée, activité, afterwork.')} />
 
       <form className="profile-form community-form" onSubmit={submit}>
         <label><span>{t('Titre')}</span><input required minLength="3" maxLength="80" value={form.title} onChange={(event) => set('title', event.target.value)} /></label>
@@ -134,8 +176,10 @@ export function EventsPanel({ token, t, locale, defaultCity, onError, showToast 
                     {item.attendees >= item.capacity ? t('Complet') : t('Je participe')}
                   </button>
                 )}
+                {item.joined ? <button type="button" className="link-button" onClick={() => setChatOpen(chatOpen === item.id ? null : item.id)}>{t('Discussion du groupe')}</button> : null}
                 {!item.isHost ? <ReportInline token={token} target={{ eventId: item.id }} t={t} onError={onError} showToast={showToast} /> : null}
               </div>
+              {item.joined && chatOpen === item.id ? <EventChat token={token} id={item.id} t={t} onError={onError} /> : null}
             </article>
           ))}
         </div>

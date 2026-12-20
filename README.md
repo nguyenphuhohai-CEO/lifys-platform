@@ -351,3 +351,10 @@ Avec REMINDERS_ENABLED=true (et SMTP_URL), un job envoie au plus un e-mail par 2
 
 Lancez `npm run check:prod` (avec vos variables d'environnement de production chargées) : le script liste les points bloquants (secret JWT, HTTPS, SMTP, mentions légales `[À COMPLÉTER]`) et les avertissements (Stripe, admin, push, OAuth).
 
+
+## Événements, codes promo, confiance
+
+- Événements de groupe avec chat sur Amis, Love, Mariage et Pro (/api/events, /api/events/:id/messages).
+- Codes promo : variable PROMO_CODES=CODE:jours,..., un usage par compte (/api/promo/redeem).
+- Badges de confiance, classement enrichi, score de risque admin (/api/admin/risk) et mesure anonyme (/api/analytics/event, /api/admin/analytics).
+

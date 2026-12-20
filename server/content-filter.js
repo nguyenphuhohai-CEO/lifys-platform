@@ -35,3 +35,9 @@ export function checkMessage(text, { strict = false, allowContact = false } = {}
   }
   return { ok: true, text: masked };
 }
+
+// Signaux textuels utilis�s pour le score de risque des profils (bio).
+export function textRiskSignals(text) {
+  const value = `${text ?? ''}`;
+  return { scam: SCAM_PATTERN.test(value), contact: hasContact(value), url: hasUrl(value) };
+}

@@ -45,6 +45,10 @@ export function getConfig(overrides = {}) {
       url: overrides.PHOTO_MODERATION_URL ?? process.env.PHOTO_MODERATION_URL ?? '',
       key: overrides.PHOTO_MODERATION_KEY ?? process.env.PHOTO_MODERATION_KEY ?? '',
     },
+    promoCodes: Object.fromEntries(`${overrides.PROMO_CODES ?? process.env.PROMO_CODES ?? ''}`.split(',')
+      .map((item) => item.trim().split(':'))
+      .map(([code, days]) => [`${code}`.toUpperCase(), Math.min(Math.round(Number(days)) || 0, 365)])
+      .filter(([code, days]) => code && days > 0)),
     errorWebhookUrl: overrides.ERROR_WEBHOOK_URL ?? process.env.ERROR_WEBHOOK_URL ?? '',
     smtpUrl,
     mailFrom: overrides.MAIL_FROM ?? process.env.MAIL_FROM ?? 'Lifys <no-reply@lifys.local>',

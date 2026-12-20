@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { useI18n } from '../i18n';
+import { api } from '../lib/api';
 import { loadAdsScript, useConsent } from '../lib/consent';
 
 function NetworkAd({ ads }) {
@@ -61,6 +62,31 @@ function formatPrice(plan, lang) {
     return new Intl.NumberFormat(lang, { style: 'currency', currency: plan.currency, maximumFractionDigits: 0 }).format(0);
   }
   return new Intl.NumberFormat(lang, { style: 'currency', currency: plan.currency }).format(plan.priceCents / 100);
+}
+
+export function PromoCode({ token }) {
+  const { t } = useI18n();
+  const [code, setCode] = useState('');
+  const [message, setMessage] = useState('');
+
+  const submit = async (event) => {
+    event.preventDefault();
+    try {
+      const result = await api.redeemPromo(token, code);
+      setMessage(t('Code activé : {days} jours de Premium offerts.', { days: result.days }));
+      setCode('');
+    } catch (error) {
+      setMessage(t(error.message || 'Code promo invalide.'));
+    }
+  };
+
+  return (
+    <form className="promo-form" onSubmit={submit}>
+      <label><span>{t('Code promo')}</span><input maxLength="32" value={code} onChange={(event) => setCode(event.target.value)} /></label>
+      <button type="submit" className="secondary-button" disabled={!code.trim()}>{t('Appliquer')}</button>
+      {message ? <p role="status" className="muted small">{message}</p> : null}
+    </form>
+  );
 }
 
 export default function PricingPanel({ plans, checkoutAvailable, isPremium, busy, onCheckout, onManage }) {

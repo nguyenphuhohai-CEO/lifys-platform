@@ -34,7 +34,7 @@ import SiteRail from './components/SiteRail';
 import ExpiryNotice from './components/ExpiryNotice';
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const Onboarding = lazy(() => import('./components/Onboarding'));
-import PricingPanel, { AdSlot } from './components/Pricing';
+import PricingPanel, { AdSlot, PromoCode } from './components/Pricing';
 import Referral from './components/Referral';
 import PushToggle from './components/PushToggle';
 import ConsentBanner from './components/ConsentBanner';
@@ -1278,8 +1278,8 @@ function App({ site, dedicated = false }) {
           </section>
         )}
 
-        {view === 'community' && site === 'amical' && (
-          <EventsPanel token={token} t={t} locale={lang} defaultCity={profile.city} onError={handleApiError} showToast={showToast} />
+        {view === 'community' && site !== 'sans-lendemain' && (
+          <EventsPanel key={site} site={site} token={token} t={t} locale={lang} defaultCity={profile.city} onError={handleApiError} showToast={showToast} />
         )}
         {view === 'community' && site === 'amical' && (
           <FriendsOfFriendsPanel token={token} t={t} onError={handleApiError} showToast={showToast} />
@@ -1464,6 +1464,7 @@ function App({ site, dedicated = false }) {
               description={t('Restez gratuitement avec des publicités, ou passez à Premium pour une expérience sans publicité.')}
             />
             <Referral token={token} />
+            <PromoCode token={token} />
             <PricingPanel
               plans={plans}
               checkoutAvailable={checkoutAvailable}

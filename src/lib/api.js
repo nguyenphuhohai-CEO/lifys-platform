@@ -268,6 +268,21 @@ export const api = {
   pushUnsubscribe(token, endpoint) {
     return apiRequest('/api/push/unsubscribe', { method: 'POST', token, body: { endpoint } });
   },
+  getEventMessages(token, id) {
+    return apiRequest(`/api/events/${id}/messages`, { token });
+  },
+  postEventMessage(token, id, text) {
+    return apiRequest(`/api/events/${id}/messages`, { method: 'POST', token, body: { text } });
+  },
+  redeemPromo(token, code) {
+    return apiRequest('/api/promo/redeem', { method: 'POST', token, body: { code } });
+  },
+  getAdminRisk(token) {
+    return apiRequest('/api/admin/risk', { token });
+  },
+  getAdminAnalytics(token) {
+    return apiRequest('/api/admin/analytics', { token });
+  },
   getEvents(token) {
     return apiRequest('/api/events', { token });
   },

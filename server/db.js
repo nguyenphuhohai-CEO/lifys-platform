@@ -1,4 +1,5 @@
 import { COMPAT_QUESTIONS } from './compat-questions.js';
+import { textRiskSignals } from './content-filter.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -147,6 +148,18 @@ function serializeProfile(row) {
   };
 }
 
+const TRUST_BADGES = ['email', 'photo', 'selfie', 'seniority', 'complete'];
+
+function computeTrust(row) {
+  const badges = [];
+  if (row.email_verified_at || row.is_demo) badges.push('email');
+  if (/^\/uploads\//.test(row.avatar ?? '')) badges.push('photo');
+  if (row.selfie_status === 'approved') badges.push('selfie');
+  if (row.created_at && Date.now() - new Date(row.created_at).getTime() > 30 * 86400000) badges.push('seniority');
+  if (`${row.bio ?? ''}`.trim().length >= 40 && parseInterests(row.interests).length >= 3 && badges.includes('photo')) badges.push('complete');
+  return { badges, score: Math.round((badges.length / TRUST_BADGES.length) * 100) };
+}
+
 function serializePublicProfile(row) {
   return {
     id: row.public_id,
@@ -159,6 +172,7 @@ function serializePublicProfile(row) {
     photos: parsePhotos(row.photos),
     verified: isVerifiedProfile(row),
     selfieVerified: row.selfie_status === 'approved',
+    trust: computeTrust(row),
     boosted: isBoosted(row),
     mode: row.mode,
     avatar: row.avatar,
@@ -208,6 +222,8 @@ function buildMatchReason(currentProfile, targetProfile, hasReciprocalLike) {
 
   return 'Affinité démonstrative validée par le moteur de matching.';
 }
+
+const PROMO_CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/;
 
 export function createDatabase(databaseFile, options = {}) {
   const { seedDemoData: shouldSeedDemoData = true, requireEmailVerification = false } = options;
@@ -325,6 +341,28 @@ export function createDatabase(databaseFile, options = {}) {
       UNIQUE(event_id, user_id)
     );
 
+    CREATE TABLE IF NOT EXISTS event_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS promo_redemptions (
+      email TEXT NOT NULL,
+      code TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (email, code)
+    );
+
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      variant TEXT NOT NULL DEFAULT '',
+      day TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       public_id TEXT NOT NULL UNIQUE,
@@ -376,6 +414,10 @@ export function createDatabase(databaseFile, options = {}) {
   }
   if (!profileColumns.has('photos')) {
     db.exec("ALTER TABLE profiles ADD COLUMN photos TEXT NOT NULL DEFAULT '[]'");
+  }
+  const eventColumns = new Set(db.prepare('PRAGMA table_info(events)').all().map((column) => column.name));
+  if (!eventColumns.has('site')) {
+    db.exec("ALTER TABLE events ADD COLUMN site TEXT NOT NULL DEFAULT 'amical'");
   }
   const matchColumns = new Set(db.prepare('PRAGMA table_info(matches)').all().map((column) => column.name));
   if (!matchColumns.has('expires_at')) {
@@ -1102,6 +1144,19 @@ export function createDatabase(databaseFile, options = {}) {
     return weights;
   }
 
+  // Centres d'intérêt des profils que j'ai passés : signal négatif léger.
+  function passedInterestWeights(userId) {
+    const weights = new Map();
+    const passed = db.prepare('SELECT p.interests FROM passes s JOIN profiles p ON p.user_id = s.target_user_id WHERE s.user_id = ? ORDER BY s.created_at DESC LIMIT 50').all(userId);
+    for (const row of passed) {
+      for (const item of parseInterests(row.interests)) {
+        const key = `${item}`.toLowerCase();
+        weights.set(key, (weights.get(key) ?? 0) + 1);
+      }
+    }
+    return weights;
+  }
+
   function learnedBonus(weights, profile) {
     let bonus = 0;
     for (const item of profile.interests ?? []) {
@@ -1125,7 +1180,18 @@ export function createDatabase(databaseFile, options = {}) {
     const tonightOnly = filters.tonight === true || filters.tonight === 'true' || filters.tonight === '1';
     const currentProfile = getProfileByUserId(userId);
 
-    return statements.listProfilesExcludingUser.all({ user_id: userId, include_unverified: requireEmailVerification ? 0 : 1 })
+    const rows = statements.listProfilesExcludingUser.all({ user_id: userId, include_unverified: requireEmailVerification ? 0 : 1 });
+    const userIdByProfile = new Map(rows.map((row) => [row.public_id, row.user_id]));
+    const likedMe = new Set(db.prepare('SELECT user_id FROM likes WHERE target_user_id = ?').all(userId).map((row) => row.user_id));
+    const passWeights = passedInterestWeights(userId);
+    const rankScore = (profile) => (profile.compatibility?.score ?? 0)
+      + learnedBonus(weights, profile)
+      - learnedBonus(passWeights, profile) / 2
+      + (likedMe.has(userIdByProfile.get(profile.id)) ? 15 : 0)
+      + Math.round((profile.trust?.score ?? 0) / 10)
+      + ({ now: 8, today: 4, week: 1 }[profile.activity] ?? 0);
+
+    return rows
       .filter((row) => !hiddenUserIds.has(row.user_id))
       .map((row) => serializeForViewer(userId, row))
       .filter((profile) => !profile.details.paused)
@@ -1149,8 +1215,7 @@ export function createDatabase(databaseFile, options = {}) {
       .map((profile) => ({ ...profile, distanceKm: currentProfile && !profile.details.hideDistance ? distanceKm(currentProfile.details?.travelCity || currentProfile.city, profile.city) : null }))
       .filter((profile) => !minScore || (profile.compatibility?.score ?? 0) >= minScore)
       .filter((profile) => !maxKm || (profile.distanceKm !== null && profile.distanceKm <= maxKm))
-      .sort((left, right) => Number(right.boosted) - Number(left.boosted)
-        || ((right.compatibility?.score ?? 0) + learnedBonus(weights, right)) - ((left.compatibility?.score ?? 0) + learnedBonus(weights, left)));
+      .sort((left, right) => Number(right.boosted) - Number(left.boosted) || rankScore(right) - rankScore(left));
   }
 
   // Série de jours consécutifs d'activité (une visite par jour) et badges associés.
@@ -1802,16 +1867,26 @@ export function createDatabase(databaseFile, options = {}) {
     };
   }
 
+  const EVENT_SITES = new Set(['amical', 'professionnel', 'amoureux', 'mariage']);
+
+  function requireEventSite(userId) {
+    const profile = getProfileByUserId(userId);
+    if (!profile || !EVENT_SITES.has(profile.mode)) {
+      throw Object.assign(new Error('Fonctionnalité indisponible sur ce site.'), { status: 403 });
+    }
+    return profile;
+  }
+
   function listEvents(userId, { city = '' } = {}) {
-    requireMode(userId, 'amical');
+    const { mode } = requireEventSite(userId);
     const wanted = `${city}`.trim().toLowerCase();
     return db.prepare(`
       SELECT events.*, profiles.name AS host_name FROM events
       JOIN users ON users.id = events.host_user_id
       JOIN profiles ON profiles.user_id = events.host_user_id
-      WHERE events.starts_at >= ? AND users.status = 'active' AND profiles.mode = 'amical'
+      WHERE events.starts_at >= ? AND users.status = 'active' AND events.site = ?
       ORDER BY events.starts_at ASC LIMIT 100
-    `).all(new Date().toISOString())
+    `).all(new Date().toISOString(), mode)
       .filter((row) => !isBlocked(userId, row.host_user_id))
       .filter((row) => !isContentHidden('event', row.public_id))
       .filter((row) => !wanted || row.city.toLowerCase().includes(wanted))
@@ -1819,7 +1894,7 @@ export function createDatabase(databaseFile, options = {}) {
   }
 
   function createEvent(userId, input = {}) {
-    const profile = requireMode(userId, 'amical');
+    const profile = requireEventSite(userId);
     const title = `${input.title ?? ''}`.trim().slice(0, 80);
     const startsAt = new Date(input.startsAt);
     const capacity = Math.round(Number(input.capacity) || 6);
@@ -1830,8 +1905,8 @@ export function createDatabase(databaseFile, options = {}) {
 
     const publicId = createPublicId('event');
     const result = db.prepare(`
-      INSERT INTO events (public_id, host_user_id, title, place, city, description, starts_at, capacity, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO events (public_id, host_user_id, title, place, city, description, starts_at, capacity, created_at, site)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       publicId,
       userId,
@@ -1842,15 +1917,16 @@ export function createDatabase(databaseFile, options = {}) {
       startsAt.toISOString(),
       capacity,
       now(),
+      profile.mode,
     );
     db.prepare('INSERT INTO event_attendees (event_id, user_id, created_at) VALUES (?, ?, ?)').run(result.lastInsertRowid, userId, now());
     return listEvents(userId).find((event) => event.id === publicId);
   }
 
   function joinEvent(userId, eventPublicId) {
-    requireMode(userId, 'amical');
+    const { mode } = requireEventSite(userId);
     const event = db.prepare('SELECT * FROM events WHERE public_id = ?').get(eventPublicId);
-    if (!event || isBlocked(userId, event.host_user_id)) throw Object.assign(new Error('Sortie introuvable.'), { status: 404 });
+    if (!event || event.site !== mode || isBlocked(userId, event.host_user_id)) throw Object.assign(new Error('Sortie introuvable.'), { status: 404 });
     const count = db.prepare('SELECT COUNT(*) AS count FROM event_attendees WHERE event_id = ?').get(event.id).count;
     const already = db.prepare('SELECT 1 FROM event_attendees WHERE event_id = ? AND user_id = ?').get(event.id, userId);
     if (!already && count >= event.capacity) throw Object.assign(new Error('Cette sortie est complète.'), { status: 409 });
@@ -1867,6 +1943,34 @@ export function createDatabase(databaseFile, options = {}) {
       db.prepare('DELETE FROM event_attendees WHERE event_id = ? AND user_id = ?').run(event.id, userId);
     }
     return true;
+  }
+
+  function eventForMember(userId, eventPublicId) {
+    const { mode } = requireEventSite(userId);
+    const event = db.prepare('SELECT * FROM events WHERE public_id = ?').get(eventPublicId);
+    const member = event && event.site === mode && db.prepare('SELECT 1 FROM event_attendees WHERE event_id = ? AND user_id = ?').get(event.id, userId);
+    if (!member) throw Object.assign(new Error('Sortie introuvable.'), { status: 404 });
+    return event;
+  }
+
+  // Chat de groupe réservé aux inscrits à la sortie.
+  function listEventMessages(userId, eventPublicId, afterId = 0) {
+    const event = eventForMember(userId, eventPublicId);
+    return db.prepare(`
+      SELECT m.id, m.content, m.created_at, m.user_id, p.name FROM event_messages m
+      JOIN profiles p ON p.user_id = m.user_id
+      WHERE m.event_id = ? AND m.id > ? ORDER BY m.id ASC LIMIT 200
+    `).all(event.id, Number(afterId) || 0)
+      .filter((row) => row.user_id === userId || !isBlocked(userId, row.user_id))
+      .map((row) => ({ id: row.id, text: row.content, name: row.name, mine: row.user_id === userId, createdAt: row.created_at }));
+  }
+
+  function postEventMessage(userId, eventPublicId, text) {
+    const event = eventForMember(userId, eventPublicId);
+    const content = `${text ?? ''}`.trim().slice(0, 500);
+    if (!content) throw COMMUNITY_ERROR('Le message est vide.');
+    db.prepare('INSERT INTO event_messages (event_id, user_id, content, created_at) VALUES (?, ?, ?, ?)').run(event.id, userId, content, now());
+    return listEventMessages(userId, eventPublicId);
   }
 
   function listPosts(userId) {
@@ -2006,8 +2110,89 @@ export function createDatabase(databaseFile, options = {}) {
     };
   }
 
+  // Score de risque 0-100 : plus il est haut, plus le profil mérite une relecture par un modérateur.
+  function computeRisk(row) {
+    const reasons = [];
+    let score = 0;
+    const add = (points, reason) => { score += points; reasons.push(reason); };
+    const hourAgo = new Date(Date.now() - 3600000).toISOString();
+    const signals = textRiskSignals(row.bio);
+    if (row.created_at && Date.now() - new Date(row.created_at).getTime() < 86400000) add(10, 'compte de moins de 24 h');
+    if (!/^\/uploads\//.test(row.avatar ?? '')) add(10, 'aucune photo');
+    if (signals.scam) add(35, 'bio évoquant de l’argent ou une arnaque');
+    if (signals.contact || signals.url) add(20, 'coordonnées ou lien dans la bio');
+    const reports = db.prepare("SELECT COUNT(*) AS n FROM reports WHERE target_user_id = ? AND status = 'open'").get(row.user_id).n;
+    if (reports) add(Math.min(reports * 20, 40), `${reports} signalement(s) ouvert(s)`);
+    const blocks = db.prepare('SELECT COUNT(*) AS n FROM blocks WHERE blocked_user_id = ?').get(row.user_id).n;
+    if (blocks >= 3) add(20, `bloqué par ${blocks} personnes`);
+    const likes = db.prepare('SELECT COUNT(*) AS n FROM likes WHERE user_id = ? AND created_at > ?').get(row.user_id, hourAgo).n;
+    if (likes > 30) add(20, 'likes en rafale');
+    const sent = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE sender_user_id = ? AND created_at > ?').get(row.user_id, hourAgo).n;
+    if (sent > 40) add(15, 'messages en rafale');
+    return { score: Math.min(score, 100), reasons };
+  }
+
+  function listRiskyProfiles(threshold = 40) {
+    return db.prepare(`
+      SELECT profiles.*, users.public_id AS user_public_id FROM profiles
+      JOIN users ON users.id = profiles.user_id
+      WHERE users.is_demo = 0 AND users.status = 'active'
+    `).all()
+      .map((row) => ({ row, risk: computeRisk(row) }))
+      .filter((item) => item.risk.score >= threshold)
+      .sort((a, b) => b.risk.score - a.risk.score)
+      .slice(0, 50)
+      .map(({ row, risk }) => ({ id: row.public_id, name: row.name, city: row.city, mode: row.mode, score: risk.score, reasons: risk.reasons }));
+  }
+
+  // Codes promo : « CODE:jours » dans PROMO_CODES, utilisables une fois par compte.
+  function redeemPromo(userId, rawCode, codes) {
+    const code = `${rawCode ?? ''}`.trim().toUpperCase();
+    const days = PROMO_CODE_PATTERN.test(code) ? Number(codes?.[code]) : 0;
+    if (!days) throw Object.assign(new Error('Code promo invalide.'), { status: 400 });
+    const user = db.prepare('SELECT email FROM users WHERE id = ?').get(userId);
+    if (!user) throw Object.assign(new Error('Code promo invalide.'), { status: 400 });
+    const inserted = db.prepare('INSERT OR IGNORE INTO promo_redemptions (email, code, created_at) VALUES (?, ?, ?)').run(user.email, code, now());
+    if (!inserted.changes) throw Object.assign(new Error('Ce code a déjà été utilisé.'), { status: 409 });
+    grantPremiumDays(user.email, days);
+    return { days };
+  }
+
+  // Mesure anonyme (aucun identifiant) : nom d'événement + variante A/B + jour.
+  function recordAnalytics(name, variant) {
+    db.prepare('INSERT INTO analytics_events (name, variant, day) VALUES (?, ?, ?)').run(`${name}`.slice(0, 40), `${variant ?? ''}`.slice(0, 20), now().slice(0, 10));
+  }
+
+  function analyticsSummary() {
+    return db.prepare(`
+      SELECT name, variant, COUNT(*) AS count FROM analytics_events
+      WHERE day >= ? GROUP BY name, variant ORDER BY name, variant
+    `).all(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+  }
+
+  // Éléments factuels pour des brise-glace personnalisés (centres d'intérêt et ville en commun).
+  function getIcebreakerFacts(userId, profilePublicId) {
+    const me = getProfileByUserId(userId);
+    const other = getProfileByPublicId(profilePublicId);
+    if (!me || !other) return null;
+    const mine = new Set(me.interests.map((item) => `${item}`.toLowerCase()));
+    return {
+      sharedInterests: other.interests.filter((item) => mine.has(`${item}`.toLowerCase())).slice(0, 3),
+      sameCity: Boolean(me.city) && me.city.toLowerCase() === (other.city ?? '').toLowerCase(),
+      city: other.city,
+      firstInterest: other.interests[0] ?? null,
+    };
+  }
+
   return {
     db,
+    listEventMessages,
+    postEventMessage,
+    listRiskyProfiles,
+    redeemPromo,
+    recordAnalytics,
+    analyticsSummary,
+    getIcebreakerFacts,
     listDateShares,
     getDailyPick,
     touchStreak,
