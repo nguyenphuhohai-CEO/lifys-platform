@@ -45,15 +45,26 @@ const PAGES = {
   'mentions-legales': {
     title: 'Mentions légales',
     sections: [
-      ['Éditeur', '[À COMPLÉTER : raison sociale, forme juridique, capital, adresse, SIREN/RCS, numéro de TVA]'],
-      ['Directeur de la publication', '[À COMPLÉTER]'],
-      ['Contact', CONTACT],
-      ['Hébergeur', '[À COMPLÉTER : nom, adresse et téléphone de l’hébergeur]'],
+      ['1. Éditeur', '[À COMPLÉTER : raison sociale, forme juridique, capital, adresse, SIREN/RCS, numéro de TVA]'],
+      ['2. Directeur de la publication', '[À COMPLÉTER]'],
+      ['3. Contact', CONTACT],
+      ['4. Hébergeur', '[À COMPLÉTER : nom, adresse et téléphone de l’hébergeur]'],
+      ['5. Services couverts', 'Les présentes mentions s’appliquent à Lifys et à l’ensemble de ses sites et modules : Lifys Amis (rencontres amicales), Lifys Love (rencontres amoureuses), Lifys Éphémère (rencontres sans lendemain), Lifys Mariage (rencontres en vue du mariage) et Lifys Pro (rencontres professionnelles), ainsi que leurs modules communs : profils et découverte, matchs et messagerie privée (texte, vocal, appel vidéo), salon de discussion, amis et amis d’amis, arbre familial, partage de rendez-vous, publications, sorties, photos, offres Gratuit et Premium, publicités et notifications.'],
+      ['6. Accès réservé aux majeurs', 'Lifys est strictement réservé aux personnes âgées de 18 ans révolus. Lifys ne vérifie pas l’identité des membres : les profils ne sont pas certifiés et le badge « vérifié » ou « selfie vérifié » n’est qu’un indice, non une garantie.'],
+      ['7. Propriété intellectuelle', 'La marque Lifys, le logo, l’interface, les textes et le code du service sont protégés. Toute reproduction non autorisée est interdite. Les membres conservent leurs droits sur les contenus qu’ils publient (photos, textes, messages vocaux) et concèdent à Lifys une licence limitée pour les afficher dans le service. Les marques des réseaux sociaux cités appartiennent à leurs propriétaires et sont affichées à titre de liens uniquement.'],
+      ['8. Signalement de contenus illicites', 'Tout membre peut signaler un profil, un message, une publication ou un message du salon depuis le service, ou écrire à l’adresse de contact ci-dessus. Lifys examine les signalements, retire promptement les contenus manifestement illicites et peut suspendre les comptes concernés. Les contenus signalés par plusieurs membres sont masqués automatiquement dans l’attente d’un examen.'],
+      ['9. Données personnelles et cookies', 'Le traitement des données personnelles (profils, messages, voix, arbre familial, partage de rendez-vous, notifications, mesure d’audience) est décrit dans la Politique de confidentialité, qui précise vos droits d’accès, de rectification, d’effacement et de portabilité, ainsi que la possibilité de saisir la CNIL (www.cnil.fr). Les cookies non essentiels ne sont activés qu’avec votre consentement.'],
+      ['10. Paiement et abonnement', 'Les paiements de l’offre Premium sont traités par Stripe ; Lifys ne stocke aucune donnée de carte bancaire. Les conditions d’abonnement, de résiliation et de rétractation figurent dans les Conditions générales d’utilisation.'],
+      ['11. Services et prestataires tiers', 'Lifys s’appuie sur des prestataires tiers : hébergement, envoi d’e-mails, Stripe (paiement), connexions via fournisseurs d’identité (OAuth), Google Analytics (mesure d’audience, avec consentement), notifications push du navigateur, Jitsi Meet (appels vidéo) et, pour la dictée vocale du salon, le service de reconnaissance de votre navigateur. Ces services sont régis par leurs propres conditions.'],
+      ['12. Responsabilité', 'Lifys est un intermédiaire technique et n’est pas responsable du comportement des membres, des contenus qu’ils publient ni des rencontres en personne. Rencontrez-vous dans un lieu public, prévenez un proche (fonction de partage de rendez-vous) et ne communiquez jamais d’argent. Le service est fourni sans garantie de disponibilité continue.'],
+      ['13. Médiation et droit applicable', 'Les présentes mentions sont soumises au droit français. Conformément au Code de la consommation, vous pouvez recourir gratuitement à un médiateur de la consommation : {mediator}. Plateforme européenne de règlement en ligne des litiges : ec.europa.eu/consumers/odr.'],
     ],
   },
 };
 
 export default function LegalPage({ page }) {
+  const { t } = useI18n();
+  const vars = VARS;
   const content = PAGES[page];
 
   useEffect(() => {
